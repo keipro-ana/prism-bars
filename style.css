@@ -1003,6 +1003,9 @@ body[data-evo="8"] .hero::before {
   flex-wrap: wrap;
   gap: 8px;
 }
+.trial-banner[hidden] {
+  display: none;
+}
 .trial-banner-main {
   display: flex;
   align-items: center;
