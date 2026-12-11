@@ -26,7 +26,7 @@ function saveSoundPref(){
   }catch{}
 }
 
-function ensureAudioContext(){
+function getUnlockedContext(){
   if(!audioCtx){
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if(!Ctx) return null;
@@ -35,12 +35,12 @@ function ensureAudioContext(){
   if(audioCtx.state === 'suspended'){
     audioCtx.resume().catch(()=>{});
   }
-  return audioCtx;
+  return audioCtx.state === 'running' ? audioCtx : null;
 }
 
 function playTone(freq, duration, type='sine', gainVal=0.05, delay=0, slideTo=null){
-  const ctx = ensureAudioContext();
-  if(!ctx || ctx.state !== 'running') return;
+  const ctx = getUnlockedContext();
+  if(!ctx) return;
   const now = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -60,12 +60,23 @@ function playTone(freq, duration, type='sine', gainVal=0.05, delay=0, slideTo=nu
 
 function playSe(kind){
   if(!soundPref.se) return;
-  const ctx = ensureAudioContext();
-  if(!ctx) return;
-  if(ctx.state === 'suspended'){
-    ctx.resume().then(()=>playSe(kind)).catch(()=>{});
+  if(!audioCtx){
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return;
+    audioCtx = new Ctx();
+  }
+  if(audioCtx.state === 'suspended'){
+    audioCtx.resume().then(()=>{
+      if(soundPref.se && audioCtx.state === 'running'){
+        runSePattern(kind);
+      }
+    }).catch(()=>{});
     return;
   }
+  runSePattern(kind);
+}
+
+function runSePattern(kind){
   switch(kind){
     case 'click':
       playTone(620, 0.055, 'triangle', 0.04, 0, 740);
@@ -111,7 +122,6 @@ function playSe(kind){
   }
 }
 
-// 穏やかなプリズム風アルペジオBGM（16ステップループ）
 const bgmNotes = [
   261.63, 329.63, 392.00, 493.88,
   392.00, 329.63, 293.66, 392.00,
@@ -127,8 +137,8 @@ const bgmBass = [
 
 function tickBgm(){
   if(!soundPref.bgm) return;
-  const ctx = ensureAudioContext();
-  if(!ctx || ctx.state !== 'running') return;
+  const ctx = getUnlockedContext();
+  if(!ctx) return;
   const idx = bgmStep % bgmNotes.length;
   const note = bgmNotes[idx];
   const bass = bgmBass[idx];
@@ -163,32 +173,46 @@ function bindSoundControls(){
   updateSoundButtons();
   startBgmLoop();
   const unlock = ()=>{
-    ensureAudioContext();
-    window.removeEventListener('pointerdown', unlock);
-    window.removeEventListener('keydown', unlock);
+    if(!audioCtx){
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if(Ctx) audioCtx = new Ctx();
+    }
+    if(audioCtx && audioCtx.state === 'suspended'){
+      audioCtx.resume().catch(()=>{});
+    }
   };
   window.addEventListener('pointerdown', unlock, { passive: true });
   window.addEventListener('keydown', unlock, { passive: true });
+  document.addEventListener('visibilitychange', ()=>{
+    if(!document.hidden && audioCtx && audioCtx.state === 'suspended'){
+      audioCtx.resume().catch(()=>{});
+    }
+  });
 
   const bgmBtn = document.getElementById('toggle-bgm');
   const seBtn = document.getElementById('toggle-se');
   if(bgmBtn){
-    bgmBtn.onclick = ()=>{
+    bgmBtn.addEventListener('click', (e)=>{
+      e.preventDefault();
       soundPref.bgm = !soundPref.bgm;
       saveSoundPref();
       updateSoundButtons();
-      ensureAudioContext();
-      if(soundPref.bgm) tickBgm();
-      playSe('click');
-    };
+      unlock();
+      if(soundPref.bgm && soundPref.se){
+        runSePattern('click');
+      }
+    });
   }
   if(seBtn){
-    seBtn.onclick = ()=>{
+    seBtn.addEventListener('click', (e)=>{
+      e.preventDefault();
       soundPref.se = !soundPref.se;
       saveSoundPref();
       updateSoundButtons();
-      ensureAudioContext();
-      if(soundPref.se) playSe('click');
-    };
+      unlock();
+      if(soundPref.se){
+        runSePattern('click');
+      }
+    });
   }
 }
