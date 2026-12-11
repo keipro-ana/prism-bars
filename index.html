@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>虹彩計器</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<main id="game" data-mobile-panel="bars">
+<header>
+  <div>
+    <span class="emblem" aria-hidden="true"></span>
+    <div class="title-group">
+      <h1>虹彩計器</h1>
+      <span class="title-badge"><span id="title-name">微光の観測者</span><span class="evo-pill" id="evo-label">虹彩 Lv.1</span></span>
+    </div>
+  </div>
+  <button id="reset">初期化</button>
+</header>
+<section class="card hero">
+<div class="score"><div><p class="label">資金</p><strong class="big" id="funds">0</strong></div><div><p class="label">次の満タンで獲得</p><strong class="big" id="payout">1.00</strong></div></div>
+<div class="equation" id="equation"></div>
+<div class="roadmap-bar" id="roadmap-bar" aria-label="進行ステップ">
+  <div class="road-step" id="road-1">
+    <div class="road-head"><span>１．虹彩の解放と転生</span><span class="road-status" id="road-st-1">進行中</span></div>
+    <div class="road-desc" id="road-desc-1">全10色のバーを解放して転生し、虹ポイントを獲得する</div>
+  </div>
+  <div class="road-step" id="road-2">
+    <div class="road-head"><span>２．自動調律の覚醒</span><span class="road-status" id="road-st-2">①から段階解放</span></div>
+    <div class="road-desc" id="road-desc-2">強化・昇格・ポイント配分・転生を段階的に自動化し、転生報酬ボーナスを得る</div>
+  </div>
+  <div class="road-step" id="road-3">
+    <div class="road-head"><span>３．虹彩昇華・炉心</span><span class="road-status" id="road-st-3">e+100で解放</span></div>
+    <div class="road-desc" id="road-desc-3">昇華結晶で指数共鳴・昇格圧縮・上限突破を解放し、桁の壁を超える</div>
+  </div>
+</div>
+</section>
+<nav class="mobile-nav" aria-label="ゲーム画面">
+<button type="button" data-panel="bars" aria-pressed="true">バー強化</button>
+<button type="button" data-panel="ascend" aria-pressed="false">昇華</button>
+<button type="button" data-panel="points" aria-pressed="false">転生</button>
+<button type="button" data-panel="auto" aria-pressed="false">自動</button>
+<button type="button" data-panel="medals" aria-pressed="false">メダル</button>
+<button type="button" data-panel="history" aria-pressed="false">履歴</button>
+<button type="button" data-panel="titles" aria-pressed="false">称号</button>
+</nav>
+<div class="layout">
+  <section class="card bars-card" aria-label="バーの強化">
+    <div class="between"><h2>バー強化</h2><div class="buy-controls" role="group" aria-label="購入単位">
+    <button type="button" data-mode="1">×1</button><button type="button" data-mode="10">×10</button>
+    <button type="button" data-mode="100">×100</button><button type="button" data-mode="max">×MAX</button>
+    <button type="button" id="bulk">一括</button></div></div>
+
+    <p id="bulk-result" role="status"></p><div id="bars"></div>
+  </section>
+  <div class="side-stack">
+    <section class="card ascension-card" id="ascension-card" aria-label="虹彩昇華システム">
+      <div class="between"><h2>虹彩昇華（プリズム炉心）</h2><strong id="asc-shards">0 結晶</strong></div>
+      <p class="label" id="asc-info">資金 e+100 到達で解放。昇華すると資金・バー・虹ポイントをリセットし、上位資源「昇華結晶」を獲得して指数共鳴や上限突破を研究できます。</p>
+      <div style="margin-top:6px;"><button type="button" id="ascend-btn">虹彩昇華（資金 e+100 で解放）</button></div>
+      <div class="asc-auto-box" id="asc-auto-box" hidden>
+        <button type="button" class="auto-toggle" id="auto-ascend-toggle" aria-pressed="false">自動昇華 OFF</button>
+        <select class="auto-sub-select" id="auto-ascend-target" aria-label="自動昇華の目標結晶"></select>
+      </div>
+      <div id="asc-list"></div>
+    </section>
+    <section class="card points-card" aria-label="虹ポイント強化">
+      <div class="between"><h2>虹ポイント</h2><strong id="points"></strong></div>
+      <p class="label" id="point-info"></p>
+      <button id="rebirth">転生</button>
+      <div class="buy-controls" id="point-modes" role="group" aria-label="虹ポイント強化の購入単位">
+      <button type="button" data-point-mode="1">×1</button><button type="button" data-point-mode="10">×10</button>
+      <button type="button" data-point-mode="100">×100</button><button type="button" data-point-mode="max">×MAX</button></div>
+      <div id="point-actions">
+      <button id="point-growth">倍率上昇 +0.01<small id="growth-effect"></small></button>
+      <button id="point-speed">全バー周期 ×0.95<small id="speed-effect"></small></button>
+      <button id="point-rank">昇格加算倍率 +0.5<small id="rank-effect"></small></button>
+      </div>
+    </section>
+    <section class="card auto-card" aria-label="自動調律システム">
+      <div class="between"><h2>自動調律システム</h2><span class="auto-bonus-pill" id="auto-rebirth-bonus">転生報酬 +0%</span></div>
+      <p class="label" id="auto-summary">転生を重ねることで、バー強化・昇格・ポイント配分・転生が段階的に自動化され、転生獲得ポイントにボーナスが乗ります。</p>
+      <div id="auto-list"></div>
+    </section>
+    <section class="card history-card" aria-label="資金到達タイム履歴">
+      <div class="between"><h2>桁到達タイム履歴</h2><strong id="run-elapsed">現在周回 0.0秒</strong></div>
+      <p class="label">転生（または開始）から e+10, e+20… に到達するまでの所要時間を各桁直近10回分記録します。</p>
+      <div class="history-controls" id="history-tabs" role="group" aria-label="表示する桁"></div>
+      <div class="history-meta">
+        <span>自己ベスト：<strong id="history-best">--</strong></span>
+        <span>平均：<strong id="history-avg">--</strong></span>
+      </div>
+      <div id="history-list"></div>
+    </section>
+    <section class="card medals-card" aria-label="虹メダル">
+      <div class="between"><h2>虹メダル（東方）</h2><strong id="medal-total">0 枚</strong></div>
+      <p class="label">プレイ時間 5分ごとに抽選チャンス1回分チャージ（最大10回ストック）。</p>
+      <div class="charge-box">
+        <div class="charge-top">
+          <span id="charge-timer">次のチャージまで 05:00</span>
+          <span class="charge-stocks" id="charge-stocks">抽選権：0 / 10 回</span>
+        </div>
+        <div class="charge-meter" aria-hidden="true"><div class="charge-fill" id="charge-fill"></div></div>
+      </div>
+      <div class="draw-row">
+        <button type="button" class="draw-btn" id="draw-1">1回引く<small>抽選権 1回消費</small></button>
+        <button type="button" class="draw-btn" id="draw-all">まとめて引く<small id="draw-all-sub">ストック全消費</small></button>
+      </div>
+      <div id="draw-result" role="status"></div>
+      <div class="bonus-strip" id="medal-bonus-strip"></div>
+      <div id="medal-list"></div>
+    </section>
+    <section class="card milestones-card" aria-label="マイルストーンと称号">
+      <div class="between"><h2>称号・マイルストーン</h2><strong id="ms-count">0 / 18</strong></div>
+      <div class="milestone-summary"><span>現在の称号：<strong id="ms-title">微光の観測者</strong></span><span id="ms-evo-desc">虹彩 Lv.1</span></div>
+      <div class="bonus-strip" id="bonus-strip"></div>
+      <div id="milestone-list"></div>
+    </section>
+  </div>
+</div>
+<details><summary>遊び方</summary><p>最初は赤バーだけが進みます。ひとつ前の色をレベル5にすると次のバーが解放され、解放済みのバーは同時に進みます。バーが満タンになった瞬間、現在の10色の倍率を掛け合わせた資金を獲得し、そのあと満タンになった色だけ倍率が上がります。初期の上昇量は+0.01です。強化で周期が6%短くなり（Lv.60で約0.024倍）、強化費用は毎回48%上がります。初回費用は色が進むごとに8倍になり、昇格1回につきそのバーの強化費用は同じLv.で100兆倍になります。Lv.60になると同じボタンで昇格できます。昇格は無料で、通常レベルが0に戻り、直前の周期は45倍（強化前より約1.1倍程度にとどまり）、満タン時の倍率加算は初期設定で2倍になります。虹ポイントで、この2倍を2.5倍、3倍と引き上げられます。画面を開いてプレイしている間、5分ごとに東方キャラクターモチーフの「虹メダル」抽選権が1回分チャージされます（最大10回ストック・虹ポイント不要）。重複獲得した枚数に応じて永続効果が積み上がります。周期が0.1秒以下のバーは、表示上は常に満タンです。超高速になったバーの資金はまとめて概算します。×10と×100は指定レベル分をまとめて購入します。レベル上限が近い場合は、上限までの分だけを購入対象にします。×MAXは現在の資金で買える最大数です。一括では赤から虹まで、購入できるバーを順に強化します。虹バーを解放すると転生できます。転生ボタンを押した時点の資金から、1＋⌊log10(資金＋1)÷5⌋ ポイントを獲得します。転生すると資金・バーのレベル・昇格・倍率は初期状態に戻り、虹ポイント・虹ポイント強化・自動調律の解放状態・虹メダル・称号と永続ボーナスは引き継がれます。進行は自動保存され、再開時に最大1時間分進みます。また、「３．自動調律の覚醒」は①の全10色2回昇格から段階的に解放され、自動バー強化・自動昇格・自動ポイント割り振り・自動転生の全4段階が利用でき、転生時の獲得ポイントにボーナスが加算されます。</p></details>
+</main>
+<div id="toast-area" aria-live="polite"></div>
+<div id="effect-veil" aria-hidden="true"></div>
+<div id="modal-backdrop" class="modal-backdrop" hidden>
+  <div id="modal-dialog" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-body">
+    <div class="modal-head">
+      <span class="emblem" aria-hidden="true" style="width:12px;"></span>
+      <h3 id="modal-title"></h3>
+    </div>
+    <p id="modal-body" class="modal-body"></p>
+    <p id="modal-sub" class="modal-sub" hidden></p>
+    <div class="modal-actions">
+      <button type="button" id="modal-cancel">キャンセル</button>
+      <button type="button" id="modal-ok" class="modal-confirm">実行</button>
+    </div>
+  </div>
+</div>
+<script src="medals.js"></script>
+<script src="titles.js"></script>
+<script src="app.js"></script>
+</html>

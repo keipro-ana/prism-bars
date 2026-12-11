@@ -1,0 +1,1232 @@
+'use strict';
+const defs = [
+  ['赤','#ff808b',2.5,5],['青','#79b9ff',4.2,40],['緑','#84e3a0',7.0,320],
+  ['黄','#ffe37c',11.5,2560],['紫','#d2a7ff',18.5,20480],['橙','#ffb47f',29,163840],
+  ['水色','#80e5ec',45,1310720],['桃','#ffa8d8',68,10485760],['白','#eef2fa',100,83886080],
+  ['虹','#c3c7ff',145,671088640]
+];
+
+const key='prism-bars-v2';
+const gameSpeed=1.3;
+const maxLevel=60;
+const levelSpeedFactor=0.94;
+const levelCostGrowth=1.48;
+const promotionPeriodMultiplier=45;
+const rankPeriod=levelSpeedFactor**maxLevel*promotionPeriodMultiplier;
+const maxRank=Math.floor(Math.log(1e275)/Math.log(rankPeriod));
+const valueLimit=1e290;
+const rankCostExponent=14;
+const zeroLog=-Infinity;
+function addLogs(a,b){
+  if(a===zeroLog||b===zeroLog) return Math.max(a,b);
+  return Math.max(a,b)+Math.log1p(10**(-Math.abs(a-b)))/Math.LN10;
+}
+function subtractLogs(balance,cost){
+  if(cost===zeroLog) return balance;
+  if(balance<=cost) return zeroLog;
+  return balance+Math.log10(-Math.expm1((cost-balance)*Math.LN10));
+}
+const unlockLevel=5;
+const maxOffline=3600;
+const speedCap=20;
+const rankBoostCap=30;
+const $=id=>document.getElementById(id);
+
+const allBarsRankAtLeast = (bars, minRank) =>
+  Array.isArray(bars) && bars.length === defs.length && bars.every(b => (b && (b.rank||0) >= minRank));
+const allBarsRank2 = bars => allBarsRankAtLeast(bars, 2);
+
+const autoStages = [
+  {
+    id: 'autoBar',
+    name: '① 自動バー強化',
+    unlockText: '解放条件：全10色のバーを2回昇格',
+    desc: '資金が貯まると赤から順にバーを自動で強化します（昇格は手動または②自動昇格で実行）。',
+    rebirthPct: 20,
+    checkCondition: s => allBarsRankAtLeast(s.bars, 2),
+    checkUnlock: s => isAutoStageUnlocked(s, 'autoBar')
+  },
+  {
+    id: 'autoPromote',
+    name: '② 自動昇格',
+    unlockText: '解放条件：全10色のバーを3回昇格',
+    desc: 'Lv.60に到達したバーを自動で昇格させます。',
+    rebirthPct: 25,
+    checkCondition: s => allBarsRankAtLeast(s.bars, 3),
+    checkUnlock: s => isAutoStageUnlocked(s, 'autoPromote')
+  },
+  {
+    id: 'autoPoints',
+    name: '③ 自動ポイント割り振り',
+    unlockText: '解放条件：全10色のバーを4回昇格',
+    desc: '虹ポイントを獲得すると、指定した方針（バランス／周期短縮／倍率上昇／昇格倍率）で自動強化します。',
+    rebirthPct: 25,
+    checkCondition: s => allBarsRankAtLeast(s.bars, 4),
+    checkUnlock: s => isAutoStageUnlocked(s, 'autoPoints')
+  },
+  {
+    id: 'autoRebirth',
+    name: '④ 自動転生',
+    unlockText: '解放条件：全10色のバーを5回昇格',
+    desc: '転生可能かつ目標獲得pt以上に達すると、自動で転生を実行して周回します。',
+    rebirthPct: 30,
+    checkCondition: s => allBarsRankAtLeast(s.bars, 5),
+    checkUnlock: s => isAutoStageUnlocked(s, 'autoRebirth')
+  }
+];
+const ascensionUnlockLog = 100; // 資金 e+100 で虹彩昇華解放
+const ascensionUpgrades = [
+  {
+    id: 'expResonance',
+    name: '① 指数共鳴（ディメンション増幅）',
+    desc: '10色倍率の合計指数そのものを累乗強化し、e+120の壁を突破します。',
+    maxLv: 25,
+    baseCost: 2,
+    costMul: 1.75,
+    effectText: lv => '満タン獲得指数 ×' + (1 + lv * 0.05).toFixed(2)
+  },
+  {
+    id: 'rankCompress',
+    name: '② 昇格コスト圧縮',
+    desc: '昇格1回ごとの費用上昇（初期 10^14倍）を大幅に緩和し、昇格9以上へ到達可能にします。',
+    maxLv: 18,
+    baseCost: 3,
+    costMul: 1.85,
+    effectText: lv => '昇格費用指数 10^' + Math.max(5.0, 14 - lv * 0.5).toFixed(1)
+  },
+  {
+    id: 'capBreaker',
+    name: '③ 虹ポイント限界突破',
+    desc: '周期短縮・昇格倍率の上限を解放し、さらに倍率上昇(+0.01)を乗算強化します。',
+    maxLv: 20,
+    baseCost: 4,
+    costMul: 1.8,
+    effectText: lv => '周期上限 +' + (lv * 2) + ' / 昇格上限 +' + (lv * 5) + ' / 加算 ×' + (1 + lv * 0.6).toFixed(1)
+  },
+  {
+    id: 'pointAmp',
+    name: '④ 虹ポイント増幅炉',
+    desc: '転生時に獲得できる虹ポイントを乗算増幅し、周回速度を飛躍させます。',
+    maxLv: 20,
+    baseCost: 3,
+    costMul: 1.7,
+    effectText: lv => '転生獲得pt ×' + (1.5 ** lv).toFixed(2)
+  },
+  {
+    id: 'chronoCore',
+    name: '⑤ クロノ・オーバードライブ',
+    desc: '全バー周期を乗算短縮します。Lv.3以上で「自動昇華」機能も解放！',
+    maxLv: 15,
+    baseCost: 5,
+    costMul: 2.0,
+    effectText: lv => '基本周期 ×' + (0.75 ** lv).toFixed(3) + (lv >= 3 ? ' · 自動昇華解放済' : ' · Lv.3で自動昇華')
+  }
+];
+function ascUpgradeCost(up, lv){
+  return Math.max(1, Math.floor(up.baseCost * (up.costMul ** lv)));
+}
+function isAscensionUnlocked(s){
+  return Boolean(s.ascensionUnlocked) || (s.ascensionCount || 0) > 0 || (s.ascensionShards || 0) > 0 || (Number.isFinite(s.fundsLog) && s.fundsLog >= ascensionUnlockLog);
+}
+function canAscend(s=state){
+  return isAscensionUnlocked(s) && Number.isFinite(s.fundsLog) && s.fundsLog >= ascensionUnlockLog;
+}
+function ascensionShardReward(s=state){
+  if(!Number.isFinite(s.fundsLog) || s.fundsLog < ascensionUnlockLog) return 0;
+  const over = s.fundsLog - ascensionUnlockLog;
+  const mul = milestoneBonuses(s).shardMul * medalBonuses(s).shardMul;
+  return Math.max(1, Math.floor((1 + over / 10) * (1.11 ** over) * mul));
+}
+function ascBonuses(s=state){
+  const u = (s && s.ascUpgrades) || {};
+  const lvExp = u.expResonance || 0;
+  const lvComp = u.rankCompress || 0;
+  const lvCap = u.capBreaker || 0;
+  const lvPt = u.pointAmp || 0;
+  const lvChr = u.chronoCore || 0;
+  return {
+    expMul: 1 + lvExp * 0.05,
+    rankCostExp: Math.max(5.0, 14 - lvComp * 0.5),
+    extraSpeedCap: lvCap * 2,
+    extraRankCap: lvCap * 5,
+    growthMul: 1 + lvCap * 0.6,
+    pointMul: 1.5 ** lvPt,
+    speedMul: 0.75 ** lvChr,
+    autoAscendUnlocked: lvChr >= 3
+  };
+}
+function isAutoStageUnlocked(s, id){
+  if(Array.isArray(s.unlockedAutoStages) && s.unlockedAutoStages.includes(id)) return true;
+  const st = autoStages.find(item => item.id === id);
+  return st ? st.checkCondition(s) : false;
+}
+function defaultAutoSettings(){
+  return {
+    autoBar: false,
+    autoPromote: false,
+    autoPoints: false,
+    pointStrategy: 'balanced',
+    autoRebirth: false,
+    rebirthTargetOffset: 2,
+    autoAscend: false,
+    ascendTargetShards: 10
+  };
+}
+function autoUnlockedCount(s){
+  return autoStages.filter(st => st.checkUnlock(s)).length;
+}
+function autoRebirthMultiplier(s){
+  let pct = 0;
+  for(const st of autoStages){
+    if(st.checkUnlock(s)) pct += st.rebirthPct;
+  }
+  return 1 + pct / 100;
+}
+
+function fresh(){
+  return {
+    cycleVersion:4,fundsLog:zeroLog,time:0,runTime:0,maxRecordedExp:0,savedAt:Date.now(),
+    totalPoints:0,growthLevel:0,speedLevel:0,rankBoostLevel:0,
+    rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},
+    unlockedMilestones:[],unlockedAutoStages:[],expHistory:{},
+    medalTickets:0,medalChargeSec:0,medalCounts:{},autoSettings:defaultAutoSettings(),
+    bars:defs.map(([, ,period],i)=>({level:0,rank:0,cycles:0,bonusSteps:0,due:i===0?period/gameSpeed:null}))
+  };
+}
+function isUnlocked(bars,i){
+  for(let j=0;j<i;j++) if(!(bars[j].rank>0)&&bars[j].level<unlockLevel) return false;
+  return true;
+}
+function totalRanks(bars){
+  return bars.reduce((sum,b)=>sum+(b.rank||0),0);
+}
+function unlockedBarCount(bars){
+  return bars.filter((_,i)=>bars[i].due!==null).length;
+}
+function barPeriod(i,level,speedLevel,rank,extraSpeedMul=1){
+  return (defs[i][2]*(levelSpeedFactor**level)*(.95**speedLevel)*(rankPeriod**rank)*extraSpeedMul)/gameSpeed;
+}
+function upgradeCostRange(currentLv,count,scaleStep){
+  let total=0;
+  for(let k=0;k<count;k++){
+    total+=1+Math.floor((currentLv+k)/scaleStep);
+  }
+  return total;
+}
+function load(){
+  try{
+    const data=JSON.parse(localStorage.getItem(key));
+    if(data && [data.time,data.savedAt].every(n=>Number.isFinite(n)&&n>=0) &&
+       (Number.isFinite(data.fundsLog)||data.fundsLog===null||Number.isFinite(data.funds)&&data.funds>=0) &&
+       Array.isArray(data.bars)&&data.bars.length===defs.length&&data.bars.every(bar=>
+         bar&&Number.isInteger(bar.level)&&bar.level>=0&&bar.level<=maxLevel&&
+         Number.isFinite(bar.cycles)&&bar.cycles>=0&&(bar.due===null||Number.isFinite(bar.due)&&bar.due>=data.time))){
+      data.fundsLog=data.fundsLog===null?zeroLog:data.fundsLog??Math.log10(data.funds);
+      delete data.funds;
+      data.totalPoints ??= data.pointAward ?? 0;
+      delete data.pointAward;
+      data.growthLevel ??= 0;
+      data.speedLevel ??= 0;
+      data.rankBoostLevel ??= 0;
+      data.rebirthCount = Number.isSafeInteger(data.rebirthCount)&&data.rebirthCount>=0?data.rebirthCount:0;
+      data.unlockedMilestones = Array.isArray(data.unlockedMilestones)
+        ? data.unlockedMilestones.filter(id=>milestones.some(m=>m.id===id))
+        : [];
+      data.unlockedAutoStages = Array.isArray(data.unlockedAutoStages)
+        ? Array.from(new Set(data.unlockedAutoStages.map(id=>id==='smartBulk'?'autoBar':id).filter(id=>autoStages.some(st=>st.id===id))))
+        : [];
+      data.runTime = Number.isFinite(data.runTime)&&data.runTime>=0 ? data.runTime : 0;
+      const curExpStep = Number.isFinite(data.fundsLog)&&data.fundsLog>=10 ? Math.floor(data.fundsLog/10)*10 : 0;
+      data.maxRecordedExp = Number.isInteger(data.maxRecordedExp)&&data.maxRecordedExp>=0 ? Math.max(data.maxRecordedExp, curExpStep) : curExpStep;
+      const cleanHist = {};
+      if(data.expHistory && typeof data.expHistory === 'object'){
+        for(const [k, arr] of Object.entries(data.expHistory)){
+          const expNum = Number(k);
+          if(Number.isInteger(expNum) && expNum >= 10 && expNum % 10 === 0 && Array.isArray(arr)){
+            cleanHist[String(expNum)] = arr
+              .filter(item => item && Number.isFinite(item.sec) && item.sec >= 0)
+              .slice(-10)
+              .map(item => ({
+                sec: item.sec,
+                rebirth: Number.isSafeInteger(item.rebirth)&&item.rebirth>=0 ? item.rebirth : 0
+              }));
+          }
+        }
+      }
+      data.expHistory = cleanHist;
+      delete data.medalSpentPoints;
+      data.medalTickets = Number.isInteger(data.medalTickets)&&data.medalTickets>=0
+        ? Math.min(maxMedalTickets,data.medalTickets)
+        : 0;
+      data.medalChargeSec = Number.isFinite(data.medalChargeSec)&&data.medalChargeSec>=0
+        ? Math.min(chargeIntervalSec,data.medalChargeSec)
+        : 0;
+      const cleanMedals={};
+      if(data.medalCounts&&typeof data.medalCounts==='object'){
+        for(const m of medals){
+          const v=data.medalCounts[m.id];
+          if(Number.isSafeInteger(v)&&v>0) cleanMedals[m.id]=v;
+        }
+      }
+      data.medalCounts=cleanMedals;
+      data.ascensionCount = Number.isSafeInteger(data.ascensionCount)&&data.ascensionCount>=0 ? data.ascensionCount : 0;
+      data.ascensionShards = Number.isSafeInteger(data.ascensionShards)&&data.ascensionShards>=0 ? data.ascensionShards : 0;
+      const cleanAscUp = {};
+      if(data.ascUpgrades && typeof data.ascUpgrades === 'object'){
+        for(const up of ascensionUpgrades){
+          const v = data.ascUpgrades[up.id];
+          if(Number.isInteger(v) && v > 0) cleanAscUp[up.id] = Math.min(up.maxLv, v);
+        }
+      }
+      data.ascUpgrades = cleanAscUp;
+      data.ascensionUnlocked = Boolean(data.ascensionUnlocked) || data.ascensionCount > 0 || data.ascensionShards > 0 || (Number.isFinite(data.fundsLog) && data.fundsLog >= ascensionUnlockLog);
+      const rawAuto=(data.autoSettings&&typeof data.autoSettings==='object')?data.autoSettings:{};
+      data.autoSettings={
+        autoBar: Boolean(rawAuto.autoBar),
+        autoPromote: Boolean(rawAuto.autoPromote),
+        autoPoints: Boolean(rawAuto.autoPoints),
+        pointStrategy: ['balanced','speed','growth','rank'].includes(rawAuto.pointStrategy) ? rawAuto.pointStrategy : 'balanced',
+        autoRebirth: Boolean(rawAuto.autoRebirth),
+        rebirthTargetOffset: Number.isInteger(rawAuto.rebirthTargetOffset)&&rawAuto.rebirthTargetOffset>=0&&rawAuto.rebirthTargetOffset<=50 ? rawAuto.rebirthTargetOffset : 2,
+        autoAscend: Boolean(rawAuto.autoAscend),
+        ascendTargetShards: Number.isSafeInteger(rawAuto.ascendTargetShards)&&rawAuto.ascendTargetShards>=1 ? rawAuto.ascendTargetShards : 10
+      };
+      const curSpeedCap = speedCap + ascBonuses(data).extraSpeedCap;
+      const curRankCap = rankBoostCap + ascBonuses(data).extraRankCap;
+      if(!Number.isSafeInteger(data.totalPoints)||data.totalPoints<0) return fresh();
+      if(![data.growthLevel,data.speedLevel,data.rankBoostLevel].every(n=>Number.isSafeInteger(n)&&n>=0) ||
+         data.speedLevel>curSpeedCap||data.rankBoostLevel>curRankCap) return fresh();
+      const spent=upgradeCostRange(0,data.growthLevel,5)+upgradeCostRange(0,data.speedLevel,3)+upgradeCostRange(0,data.rankBoostLevel,3);
+      if(spent>data.totalPoints) return fresh();
+      data.bars.forEach((bar,i)=>{
+        bar.rank=Number.isInteger(bar.rank)&&bar.rank>=0&&bar.rank<=maxRank?bar.rank:0;
+        bar.bonusSteps=Number.isFinite(bar.bonusSteps)&&bar.bonusSteps>=0?bar.bonusSteps:0;
+        if(!isUnlocked(data.bars,i)) bar.due=null;
+        else if(bar.due===null) bar.due=data.time+barPeriod(i,bar.level,data.speedLevel,bar.rank);
+      });
+      for(const m of milestones){
+        if(!data.unlockedMilestones.includes(m.id)&&checkMilestoneCondition(m.id,data)){
+          data.unlockedMilestones.push(m.id);
+        }
+      }
+      for(const st of autoStages){
+        if(!data.unlockedAutoStages.includes(st.id)&&st.checkCondition(data)){
+          data.unlockedAutoStages.push(st.id);
+        }
+      }
+      data.cycleVersion=3;
+      return data;
+    }
+  }catch{}
+  return fresh();
+}
+let state=load(), wallTime=Date.now(), purchaseMode="1", lastDrawItems=[];
+const modeButtons=Array.from(document.querySelectorAll("[data-mode]"));
+const panelButtons=Array.from(document.querySelectorAll("[data-panel]"));
+panelButtons.forEach(button=>{
+  button.onclick=()=>{
+    $('game').dataset.mobilePanel=button.dataset.panel;
+    panelButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  };
+});
+const pointModeButtons=Array.from(document.querySelectorAll("[data-point-mode]"));
+let pointMode='1';
+const factor=bar=>bar.due===null?1:1+(bar.cycles+bar.bonusSteps)/100;
+const payoutLog=()=>state.bars.reduce((sum,bar)=>sum+Math.log10(factor(bar)),0)*(ascBonuses(state).expMul+milestoneBonuses(state).expBonus+medalBonuses(state).expBonus);
+const combinedSpeedMul=()=>milestoneBonuses(state).speedMul*medalBonuses(state).speedMul*ascBonuses(state).speedMul;
+const combinedIncMul=()=>milestoneBonuses(state).incMul*medalBonuses(state).incMul*ascBonuses(state).growthMul;
+const combinedFundsMul=()=>medalBonuses(state).fundsMul;
+const getSpeedCap=()=>speedCap+ascBonuses(state).extraSpeedCap;
+const getRankBoostCap=()=>rankBoostCap+ascBonuses(state).extraRankCap;
+const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul());
+const rankMultiplier=()=>2+state.rankBoostLevel*0.5+medalBonuses(state).rankBonus;
+const increment=bar=>Math.min(valueLimit,(1+state.growthLevel)*combinedIncMul()*(rankMultiplier()**bar.rank));
+const canPromote=bar=>bar.due!==null&&bar.level===maxLevel&&bar.rank<maxRank;
+const spentPoints=()=>upgradeCostRange(0,state.growthLevel,5)+upgradeCostRange(0,state.speedLevel,3)+upgradeCostRange(0,state.rankBoostLevel,3);
+const points=()=>state.totalPoints-spentPoints();
+const canRebirth=()=>state.bars.at(-1).due!==null;
+const baseRebirthReward=()=>1+Math.floor(Math.max(0,addLogs(state.fundsLog,0))/5)+milestoneBonuses(state).rebirthBonus+medalBonuses(state).rebirthBonus;
+const rebirthReward=()=>Math.max(1,Math.floor(baseRebirthReward()*autoRebirthMultiplier(state)*ascBonuses(state).pointMul));
+
+function showToast(title,sub){
+  const area=$('toast-area');
+  if(!area) return;
+  const el=document.createElement('div');
+  el.className='toast';
+  el.innerHTML='<b>'+title+'</b><small>'+sub+'</small>';
+  area.appendChild(el);
+  if(area.children.length>3) area.firstElementChild.remove();
+  setTimeout(()=>{
+    el.style.transition='opacity .28s ease, transform .28s ease';
+    el.style.opacity='0';
+    el.style.transform='translateY(-6px)';
+    setTimeout(()=>el.remove(),300);
+  },3600);
+}
+function rebirth(){
+  if(!canRebirth()) return 0;
+  const reward=rebirthReward();
+  const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,unlockedMilestones,unlockedAutoStages,expHistory,medalTickets,medalChargeSec,medalCounts,autoSettings}=state;
+  const nextRebirthCount=(rebirthCount||0)+1;
+  const clonedHist={};
+  if(expHistory && typeof expHistory==='object'){
+    for(const [k, arr] of Object.entries(expHistory)){
+      if(Array.isArray(arr)) clonedHist[k]=arr.map(x=>({...x}));
+    }
+  }
+  state={
+    ...fresh(),
+    totalPoints:totalPoints+reward,
+    growthLevel,speedLevel,rankBoostLevel,
+    rebirthCount:nextRebirthCount,
+    ascensionUnlocked:Boolean(ascensionUnlocked),
+    ascensionCount:ascensionCount||0,
+    ascensionShards:ascensionShards||0,
+    ascUpgrades:{...(ascUpgrades||{})},
+    unlockedMilestones:[...(unlockedMilestones||[])],
+    unlockedAutoStages:[...(unlockedAutoStages||[])],
+    expHistory:clonedHist,
+    medalTickets:medalTickets||0,
+    medalChargeSec:medalChargeSec||0,
+    medalCounts:{...(medalCounts||{})},
+    autoSettings:{...defaultAutoSettings(),...(autoSettings||{})}
+  };
+  state.bars[0].due=period(0);
+  evaluateMilestones(true);
+  return reward;
+}
+function performAscension(){
+  if(!canAscend(state)) return 0;
+  const shards=ascensionShardReward(state);
+  const {rebirthCount,ascensionCount,ascensionShards,ascUpgrades,unlockedMilestones,unlockedAutoStages,expHistory,medalTickets,medalChargeSec,medalCounts,autoSettings}=state;
+  const clonedHist={};
+  if(expHistory && typeof expHistory==='object'){
+    for(const [k, arr] of Object.entries(expHistory)){
+      if(Array.isArray(arr)) clonedHist[k]=arr.map(x=>({...x}));
+    }
+  }
+  state={
+    ...fresh(),
+    rebirthCount:rebirthCount||0,
+    ascensionUnlocked:true,
+    ascensionCount:(ascensionCount||0)+1,
+    ascensionShards:(ascensionShards||0)+shards,
+    ascUpgrades:{...(ascUpgrades||{})},
+    unlockedMilestones:[...(unlockedMilestones||[])],
+    unlockedAutoStages:[...(unlockedAutoStages||[])],
+    expHistory:clonedHist,
+    medalTickets:medalTickets||0,
+    medalChargeSec:medalChargeSec||0,
+    medalCounts:{...(medalCounts||{})},
+    autoSettings:{...defaultAutoSettings(),...(autoSettings||{})}
+  };
+  state.bars[0].due=period(0);
+  evaluateMilestones(true);
+  return shards;
+}
+function buyAscUpgrade(id){
+  const up=ascensionUpgrades.find(u=>u.id===id);
+  if(!up) return false;
+  const cur=(state.ascUpgrades&&state.ascUpgrades[id])||0;
+  if(cur>=up.maxLv) return false;
+  const cost=ascUpgradeCost(up,cur);
+  if((state.ascensionShards||0)<cost) return false;
+  state.ascensionShards-=cost;
+  if(!state.ascUpgrades) state.ascUpgrades={};
+  state.ascUpgrades[id]=cur+1;
+  if(id==='chronoCore'){
+    state.bars.forEach(bar=>{
+      if(bar.due!==null) bar.due=state.time+(bar.due-state.time)*0.75;
+    });
+  }
+  return true;
+}
+function pointQuote(kind){
+  const currentLv=kind==='growth'?state.growthLevel:kind==='speed'?state.speedLevel:state.rankBoostLevel;
+  const cap=kind==='speed'?getSpeedCap():kind==='rank'?getRankBoostCap():Infinity;
+  const scaleStep=kind==='growth'?5:3;
+  const room=cap-currentLv;
+  if(room<=0) return {count:0,cost:0};
+  const avail=points();
+  if(pointMode==='max'){
+    let count=0, cost=0;
+    while(count<room){
+      const nextCost=1+Math.floor((currentLv+count)/scaleStep);
+      if(cost+nextCost>avail) break;
+      cost+=nextCost;
+      count++;
+    }
+    return {count,cost};
+  }
+  const count=Math.min(room,Number(pointMode));
+  const cost=upgradeCostRange(currentLv,count,scaleStep);
+  return {count,cost};
+}
+function spendPoint(kind){
+  const {count,cost}=pointQuote(kind);
+  if(count<1||points()<cost) return 0;
+  if(kind==='growth') state.growthLevel+=count;
+  if(kind==='rank') state.rankBoostLevel+=count;
+  if(kind==='speed'){
+    state.speedLevel+=count;
+    const reduction=.95**count;
+    state.bars.forEach(bar=>{
+      if(bar.due!==null) bar.due=state.time+(bar.due-state.time)*reduction;
+    });
+  }
+  return count;
+}
+function quote(i){
+  const bar=state.bars[i];
+  if(bar.due===null||bar.level===maxLevel) return {count:0,costLog:zeroLog};
+  const available=maxLevel-bar.level;
+  const count=purchaseMode==='max'?available:Math.min(available,Number(purchaseMode));
+  const rankCostLog=bar.rank*ascBonuses(state).rankCostExp+Math.log10(medalBonuses(state).costDisc);
+  let baseTotal=0, costLog=zeroLog;
+  for(let offset=0;offset<count;offset++){
+    baseTotal+=Math.ceil(defs[i][3]*(levelCostGrowth**(bar.level+offset)));
+    const nextLog=rankCostLog+Math.log10(baseTotal);
+    if(purchaseMode==='max'&&nextLog>state.fundsLog) return {count:offset,costLog:offset?costLog:nextLog};
+    costLog=nextLog;
+  }
+  return {count,costLog};
+}
+function addCycles(bar,count){
+  bar.cycles=Math.min(valueLimit,bar.cycles+count);
+  bar.bonusSteps=Math.min(valueLimit,bar.bonusSteps+count*(increment(bar)-1));
+}
+function recordExpMilestones(atRunTime){
+  if(!Number.isFinite(state.fundsLog) || state.fundsLog < 10) return;
+  const reachedStep = Math.floor(state.fundsLog / 10) * 10;
+  let prev = state.maxRecordedExp || 0;
+  if(reachedStep <= prev) return;
+  if(!state.expHistory || typeof state.expHistory !== 'object') state.expHistory = {};
+  for(let exp = prev + 10; exp <= reachedStep; exp += 10){
+    const keyExp = String(exp);
+    if(!Array.isArray(state.expHistory[keyExp])) state.expHistory[keyExp] = [];
+    state.expHistory[keyExp].push({
+      sec: Math.max(0, atRunTime),
+      rebirth: state.rebirthCount || 0
+    });
+    if(state.expHistory[keyExp].length > 10){
+      state.expHistory[keyExp] = state.expHistory[keyExp].slice(-10);
+    }
+  }
+  state.maxRecordedExp = reachedStep;
+}
+function advance(seconds, countCharge=true){
+  if(countCharge && seconds>0){
+    tickMedalCharge(seconds,true);
+  }
+  for(const bar of state.bars) if(bar.due!==null) bar.due-=state.time;
+  state.time=0;
+  const periods=state.bars.map((_,i)=>period(i));
+  const fundsGainLog=Math.log10(combinedFundsMul());
+  const estimated=state.bars.reduce((sum,bar,i)=>bar.due===null?sum:sum+seconds/periods[i],0);
+  if(estimated>4000){
+    const slices=256;
+    const dt=seconds/slices;
+    for(let slice=0;slice<slices;slice++){
+      const counts=state.bars.map((bar,i)=>{
+        if(bar.due===null) return 0;
+        if(bar.due>dt){bar.due-=dt;return 0;}
+        const elapsed=dt-bar.due;
+        const count=1+Math.floor(elapsed/periods[i]);
+        bar.due=periods[i]-elapsed%periods[i];
+        return count;
+      });
+      const averageLog=state.bars.map((bar,i)=>
+        addLogs(Math.log10(factor(bar)),Math.log10(counts[i])+Math.log10(increment(bar))-Math.log10(200)));
+      const totalLog=counts.reduce((sum,count,i)=>{
+        if(!count) return sum;
+        const ownBeforeLog=addLogs(Math.log10(factor(state.bars[i])),
+          Math.log10(count-1)+Math.log10(increment(state.bars[i]))-Math.log10(200));
+        const rewardLog=averageLog.reduce((productLog,value,j)=>productLog+(i===j?ownBeforeLog:value),Math.log10(count))+fundsGainLog;
+        return addLogs(sum,rewardLog);
+      },zeroLog);
+      state.fundsLog=addLogs(state.fundsLog,totalLog);
+      state.runTime=(state.runTime||0)+dt;
+      recordExpMilestones(state.runTime);
+      state.bars.forEach((bar,i)=>{if(counts[i]) addCycles(bar,counts[i]);});
+    }
+    evaluateMilestones(true);
+    return;
+  }
+  let consumed=0;
+  while(true){
+    let first=0;
+    for(let i=1;i<state.bars.length;i++){
+      const due=state.bars[i].due;
+      if(due!==null&&due<state.bars[first].due) first=i;
+    }
+    const bar=state.bars[first];
+    if(bar.due>seconds) break;
+    const stepDt=Math.max(0,bar.due-consumed);
+    if(stepDt>0){
+      state.runTime=(state.runTime||0)+stepDt;
+      consumed=bar.due;
+    }
+    const rewardLog=payoutLog()+fundsGainLog;
+    state.fundsLog=addLogs(state.fundsLog,rewardLog);
+    recordExpMilestones(state.runTime);
+    addCycles(bar,1);
+    bar.due+=periods[first];
+  }
+  const remDt=Math.max(0,seconds-consumed);
+  if(remDt>0) state.runTime=(state.runTime||0)+remDt;
+  for(const bar of state.bars) if(bar.due!==null) bar.due-=seconds;
+  evaluateMilestones(true);
+}
+function sync(){
+  const now=Date.now();
+  const dt=Math.min(maxOffline,Math.max(0,(now-wallTime)/1000));
+  // ブラウザがバックグラウンド等で大きく飛んだ時間(5秒超)はチャージ対象外にし、オンラインプレイ中のみカウント
+  const activeDt=dt<=5?dt:0;
+  advance(dt,false);
+  if(activeDt>0) tickMedalCharge(activeDt,true);
+  runAutomation();
+  wallTime=now;
+}
+function upgrade(i){
+  const bar=state.bars[i], {count,costLog}=quote(i);
+  if(canPromote(bar)){
+    bar.due=state.time+(bar.due-state.time)*promotionPeriodMultiplier;
+    bar.rank++;
+    bar.level=0;
+    evaluateMilestones(true);
+    return 1;
+  }
+  if(!count||state.fundsLog<costLog) return 0;
+  const remaining=(bar.due-state.time)/period(i);
+  state.fundsLog=subtractLogs(state.fundsLog,costLog);
+  bar.level+=count;
+  bar.due=state.time+remaining*period(i);
+  for(let j=i+1;j<state.bars.length && isUnlocked(state.bars,j);j++){
+    const next=state.bars[j];
+    if(next.due===null) next.due=state.time+period(j);
+  }
+  evaluateMilestones(true);
+  return count;
+}
+function applyBarPurchase(i){
+  const promotion=canPromote(state.bars[i]);
+  const purchased=upgrade(i);
+  if(purchased&&promotion){
+    effect($('row'+i),[
+      {boxShadow:'inset 0 0 45px var(--accent), 0 0 22px var(--accent)',borderColor:'var(--tone)'},
+      {boxShadow:'inset 0 0 0 transparent, 0 0 0 transparent',borderColor:''}
+    ],680);
+  }
+  return purchased;
+}
+function smartQuoteMax(i){
+  const bar=state.bars[i];
+  if(bar.due===null||bar.level===maxLevel) return {count:0,costLog:zeroLog};
+  const available=maxLevel-bar.level;
+  const rankCostLog=bar.rank*ascBonuses(state).rankCostExp+Math.log10(medalBonuses(state).costDisc);
+  let baseTotal=0, costLog=zeroLog;
+  for(let offset=0;offset<available;offset++){
+    baseTotal+=Math.ceil(defs[i][3]*(levelCostGrowth**(bar.level+offset)));
+    const nextLog=rankCostLog+Math.log10(baseTotal);
+    if(nextLog>state.fundsLog) return {count:offset,costLog:offset?costLog:nextLog};
+    costLog=nextLog;
+  }
+  return {count:available,costLog};
+}
+function buyAll(){
+  for(let i=0;i<defs.length;i++){
+    if(!canPromote(state.bars[i])) applyBarPurchase(i);
+  }
+}
+function spendSinglePointByStrategy(strategy){
+  if(points()<=0) return false;
+  const canG = true;
+  const canS = state.speedLevel < getSpeedCap();
+  const canR = state.rankBoostLevel < getRankBoostCap();
+  const costG = 1 + Math.floor(state.growthLevel / 5);
+  const costS = canS ? 1 + Math.floor(state.speedLevel / 3) : Infinity;
+  const costR = canR ? 1 + Math.floor(state.rankBoostLevel / 3) : Infinity;
+  const order = strategy==='speed' ? ['speed','growth','rank']
+              : strategy==='growth' ? ['growth','speed','rank']
+              : strategy==='rank' ? ['rank','speed','growth']
+              : ['speed','growth','rank']; // balanced picks cheapest available
+  if(strategy==='balanced'){
+    const candidates = [
+      {kind:'speed', cost:costS},
+      {kind:'growth', cost:costG},
+      {kind:'rank', cost:costR}
+    ].filter(c => c.cost <= points()).sort((a,b)=>a.cost-b.cost);
+    if(!candidates.length) return false;
+    const pick = candidates[0].kind;
+    if(pick==='growth') state.growthLevel++;
+    else if(pick==='rank') state.rankBoostLevel++;
+    else if(pick==='speed'){
+      state.speedLevel++;
+      state.bars.forEach(bar=>{ if(bar.due!==null) bar.due=state.time+(bar.due-state.time)*0.95; });
+    }
+    return true;
+  }
+  for(const kind of order){
+    const cost = kind==='growth'?costG:kind==='speed'?costS:costR;
+    if(cost <= points()){
+      if(kind==='growth') state.growthLevel++;
+      else if(kind==='rank') state.rankBoostLevel++;
+      else if(kind==='speed'){
+        state.speedLevel++;
+        state.bars.forEach(bar=>{ if(bar.due!==null) bar.due=state.time+(bar.due-state.time)*0.95; });
+      }
+      return true;
+    }
+  }
+  return false;
+}
+function runAutomation(){
+  const cfg = state.autoSettings || defaultAutoSettings();
+  // ② 自動昇格
+  if(autoStages[1].checkUnlock(state) && cfg.autoPromote){
+    for(let i=0;i<defs.length;i++){
+      if(canPromote(state.bars[i])) applyBarPurchase(i);
+    }
+  }
+  // ① 自動バー強化
+  if(autoStages[0].checkUnlock(state) && cfg.autoBar){
+    for(let i=0;i<defs.length;i++){
+      if(canPromote(state.bars[i])) continue; // 昇格は②が担当
+      const {count,costLog}=smartQuoteMax(i);
+      if(count>0 && state.fundsLog>=costLog){
+        const remaining=(state.bars[i].due-state.time)/period(i);
+        state.fundsLog=subtractLogs(state.fundsLog,costLog);
+        state.bars[i].level+=count;
+        state.bars[i].due=state.time+remaining*period(i);
+        for(let j=i+1;j<state.bars.length && isUnlocked(state.bars,j);j++){
+          const next=state.bars[j];
+          if(next.due===null) next.due=state.time+period(j);
+        }
+        evaluateMilestones(true);
+      }
+    }
+  }
+  // ③ 自動ポイント割り振り
+  if(autoStages[2].checkUnlock(state) && cfg.autoPoints){
+    let guard=0;
+    while(points()>0 && guard<50){
+      if(!spendSinglePointByStrategy(cfg.pointStrategy)) break;
+      guard++;
+    }
+  }
+  // ④ 自動転生
+  if(autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth()){
+    const minRebirthGain = Math.max(1, Math.floor((1 + milestoneBonuses(state).rebirthBonus + medalBonuses(state).rebirthBonus) * autoRebirthMultiplier(state) * ascBonuses(state).pointMul) + (cfg.rebirthTargetOffset||0));
+    if(rebirthReward() >= minRebirthGain){
+      const got = rebirth();
+      if(got > 0){
+        $('bulk-result').textContent = '自動転生で虹ポイントを ' + got + ' pt 獲得しました。';
+      }
+    }
+  }
+  // ⑤ 自動昇華（クロノ・オーバードライブ Lv.3以上）
+  if(ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state)){
+    const targetShards = Math.max(1, cfg.ascendTargetShards || 10);
+    if(ascensionShardReward(state) >= targetShards){
+      const gotShards = performAscension();
+      if(gotShards > 0){
+        $('bulk-result').textContent = '自動昇華で昇華結晶を ' + gotShards + ' 個獲得しました！';
+      }
+    }
+  }
+}
+function save(){
+  try{
+    state.savedAt=wallTime;
+    localStorage.setItem(key,JSON.stringify(state));
+  }catch{}
+}
+function moneyLog(value){
+  if(value<3) return money(10**value);
+  let exponent=Math.floor(value);
+  let mantissa=(10**(value-exponent)).toFixed(3);
+  if(mantissa==='10.000'){
+    mantissa='1.000';
+    exponent++;
+  }
+  return mantissa+'e+'+exponent;
+}
+const amount=n=>n>=1000?n.toExponential(3):String(n);
+const money=n=>n>=1000?n.toExponential(3):n.toLocaleString('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
+$('bars').innerHTML=defs.map(([name,color],i)=>{
+  const paint=i===9?'linear-gradient(90deg,#ff808b,#ffe37c,#84e3a0,#79b9ff,#d2a7ff)':color;
+  return '<div class="row" id="row'+i+'" style="--tone:'+color+';--paint:'+paint+'"><div><b>バー'+name+
+    '</b><small id="lv'+i+'"></small></div><div><div class="meter" id="meter'+i+'" aria-hidden="true"><div class="fill" id="fill'+i+
+    '"></div></div><small class="readout"><span id="time'+i+'"></span><span id="mul'+i+'"></span></small></div>'+
+    '<button class="buy" aria-label="バー'+name+'を強化" id="buy'+i+'"><span id="action'+i+'"></span><small id="cost'+i+'"></small></button></div>';
+}).join('');
+$('equation').innerHTML=defs.map(([name,color],i)=>'<span class="factor" style="--tone:'+color+'"><span>'+name+
+  '</span> <b id="factor'+i+'"></b></span>').join(' × ');
+const seenCycles=state.bars.map(bar=>bar.cycles);
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+function effect(element,frames,duration){
+  if(!reduceMotion.matches&&element.animate) element.animate(frames,{duration,easing:'ease-out'});
+}
+let modalAction=null, lastFocus=null;
+function openModal({title,body,sub='',okText='実行',danger=false,onConfirm}){
+  lastFocus=document.activeElement;
+  $('modal-title').textContent=title;
+  $('modal-body').textContent=body;
+  $('modal-sub').textContent=sub;
+  $('modal-sub').hidden=!sub;
+  $('modal-ok').textContent=okText;
+  $('modal-ok').classList.toggle('danger',danger);
+  $('modal-dialog').classList.toggle('danger-dialog',danger);
+  modalAction=onConfirm;
+  $('modal-backdrop').hidden=false;
+  $('modal-ok').focus();
+}
+function closeModal(){
+  if($('modal-backdrop').hidden) return;
+  $('modal-backdrop').hidden=true;
+  modalAction=null;
+  if(lastFocus&&typeof lastFocus.focus==='function') lastFocus.focus();
+}
+$('modal-cancel').onclick=closeModal;
+$('modal-backdrop').onclick=e=>{ if(e.target===$('modal-backdrop')) closeModal(); };
+$('modal-ok').onclick=()=>{
+  const fn=modalAction;
+  closeModal();
+  if(fn) fn();
+};
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('modal-backdrop').hidden){
+    e.preventDefault();
+    closeModal();
+  }
+});
+function formatTimer(sec){
+  const rem=Math.max(0,Math.ceil(sec));
+  const m=Math.floor(rem/60);
+  const s=rem%60;
+  return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+
+function renderRoadmap(){
+  const allBarsOpen = canRebirth();
+  const hasRebirthed = (state.rebirthCount||0) >= 1;
+  const autoCount = autoUnlockedCount(state);
+  const r1 = $('road-1'), r2 = $('road-2'), r3 = $('road-3');
+  if(!r1) return;
+
+  r1.classList.toggle('is-done', hasRebirthed);
+  r1.classList.toggle('is-active', !hasRebirthed);
+  $('road-st-1').textContent = hasRebirthed
+    ? '転生 ' + state.rebirthCount + '回'
+    : allBarsOpen
+      ? '転生可能'
+      : unlockedBarCount(state.bars) + ' / 10 色';
+
+  const stage2Unlocked = autoCount >= 1;
+  const rank2DoneCount = state.bars.filter(b => (b.rank||0) >= 2).length;
+  r2.classList.toggle('is-done', autoCount >= autoStages.length);
+  r2.classList.toggle('is-active', stage2Unlocked && autoCount < autoStages.length);
+  $('road-st-2').textContent = stage2Unlocked
+    ? '覚醒 ' + autoCount + ' / ' + autoStages.length
+    : '①解放まで (' + rank2DoneCount + '/10)';
+
+  const ascUnlocked = isAscensionUnlocked(state);
+  const ascCnt = state.ascensionCount || 0;
+  r3.classList.toggle('is-done', ascCnt >= 1);
+  r3.classList.toggle('is-active', ascUnlocked && ascCnt === 0);
+  $('road-st-3').textContent = ascCnt >= 1
+    ? '昇華 ' + ascCnt + '回'
+    : ascUnlocked
+      ? '昇華可能'
+      : 'e+100で解放';
+}
+
+let lastAutoSig = '';
+function renderAutomation(){
+  const list = $('auto-list');
+  if(!list) return;
+  const cfg = state.autoSettings || defaultAutoSettings();
+  const bonusPct = Math.round((autoRebirthMultiplier(state) - 1) * 100);
+  $('auto-rebirth-bonus').textContent = '転生報酬 +' + bonusPct + '%';
+  const unlockedCnt = autoUnlockedCount(state);
+  const rank2DoneCount = state.bars.filter(b => (b.rank||0) >= 2).length;
+  $('auto-summary').textContent = unlockedCnt === 0
+    ? '①は全10色のバーをそれぞれ2回昇格（現在 ' + rank2DoneCount + ' / 10 色達成）で解放され、②〜④も段階的に解放されます（最大 +' + (autoStages.reduce((a,b)=>a+b.rebirthPct,0)) + '% ボーナス）。'
+    : '覚醒段階 ' + unlockedCnt + ' / ' + autoStages.length + ' 解放中！解放段階に応じて転生時の獲得ポイントに +' + bonusPct + '% のボーナスが乗ります。';
+
+  const baseMin = Math.max(1, Math.floor((1 + milestoneBonuses(state).rebirthBonus + medalBonuses(state).rebirthBonus) * autoRebirthMultiplier(state) * ascBonuses(state).pointMul));
+  const sig = JSON.stringify([
+    autoStages.map(st => st.checkUnlock(state)),
+    cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, cfg.rebirthTargetOffset,
+    baseMin
+  ]);
+  if(sig === lastAutoSig) return;
+  lastAutoSig = sig;
+
+  list.innerHTML = autoStages.map(st => {
+    const unlocked = st.checkUnlock(state);
+    let controlHtml = '';
+    if(!unlocked){
+      controlHtml = '<span class="auto-lock-tag">' + st.unlockText + '</span>';
+    } else if(st.id === 'autoBar'){
+      const on = Boolean(cfg.autoBar);
+      controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoBar" aria-pressed="' + on + '">' + (on ? '自動強化 ON' : '自動強化 OFF') + '</button>';
+    } else if(st.id === 'autoPromote'){
+      const on = Boolean(cfg.autoPromote);
+      controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoPromote" aria-pressed="' + on + '">' + (on ? '自動昇格 ON' : '自動昇格 OFF') + '</button>';
+    } else if(st.id === 'autoPoints'){
+      const on = Boolean(cfg.autoPoints);
+      const opts = [
+        ['balanced', 'バランス配分'],
+        ['speed', '周期短縮優先'],
+        ['growth', '倍率上昇優先'],
+        ['rank', '昇格倍率優先']
+      ].map(([val, lbl]) => '<option value="' + val + '"' + (cfg.pointStrategy===val?' selected':'') + '>' + lbl + '</option>').join('');
+      controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoPoints" aria-pressed="' + on + '">' + (on ? '自動配分 ON' : '自動配分 OFF') + '</button>' +
+                    '<select class="auto-sub-select" data-auto-select="pointStrategy" aria-label="ポイント配分方針">' + opts + '</select>';
+    } else if(st.id === 'autoRebirth'){
+      const on = Boolean(cfg.autoRebirth);
+      const opts = [0, 1, 2, 3, 5, 8, 12].map(off =>
+        '<option value="' + off + '"' + ((cfg.rebirthTargetOffset||0)===off?' selected':'') + '>獲得 ' + (baseMin + off) + ' pt以上で転生</option>'
+      ).join('');
+      controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoRebirth" aria-pressed="' + on + '">' + (on ? '自動転生 ON' : '自動転生 OFF') + '</button>' +
+                    '<select class="auto-sub-select" data-auto-select="rebirthTargetOffset" aria-label="自動転生の目標ポイント">' + opts + '</select>';
+    }
+    return '<div class="auto-item' + (unlocked ? ' unlocked' : '') + '">' +
+      '<div class="auto-top"><span class="auto-name">' + st.name + '</span><span class="bonus-chip">転生 +' + st.rebirthPct + '%</span></div>' +
+      '<div class="auto-desc">' + st.desc + '</div>' +
+      '<div class="auto-controls">' + controlHtml + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+$('auto-list').addEventListener('click', e => {
+  const btn = e.target.closest('[data-auto-key]');
+  if(!btn) return;
+  const k = btn.dataset.autoKey;
+  state.autoSettings[k] = !state.autoSettings[k];
+  save();
+  render();
+});
+$('auto-list').addEventListener('change', e => {
+  const sel = e.target.closest('[data-auto-select]');
+  if(!sel) return;
+  const k = sel.dataset.autoSelect;
+  state.autoSettings[k] = k === 'rebirthTargetOffset' ? Number(sel.value) : sel.value;
+  save();
+  render();
+});
+
+let selectedHistoryExp = 10;
+let lastHistorySig = '';
+function formatDuration(sec){
+  if(!Number.isFinite(sec) || sec < 0) return '--';
+  if(sec < 60) return sec.toFixed(2) + ' 秒';
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  if(m < 60) return m + '分 ' + s.toFixed(1).padStart(4, '0') + '秒';
+  const h = Math.floor(m / 60);
+  const remM = m % 60;
+  return h + '時間 ' + remM + '分 ' + Math.floor(s) + '秒';
+}
+function renderHistory(){
+  const tabsEl = $('history-tabs');
+  const listEl = $('history-list');
+  if(!tabsEl || !listEl) return;
+  $('run-elapsed').textContent = '現在周回 ' + formatDuration(state.runTime || 0);
+  const hist = state.expHistory || {};
+  const recordedExps = Object.keys(hist).map(Number).filter(n => Number.isInteger(n) && n >= 10 && hist[String(n)]?.length > 0);
+  const maxExp = Math.max(40, ...recordedExps, (state.maxRecordedExp || 0) + 10);
+  const allExps = [];
+  for(let e = 10; e <= maxExp; e += 10) allExps.push(e);
+  if(!allExps.includes(selectedHistoryExp)){
+    selectedHistoryExp = recordedExps.length ? Math.max(...recordedExps) : 10;
+  }
+
+  const records = Array.isArray(hist[String(selectedHistoryExp)]) ? hist[String(selectedHistoryExp)] : [];
+  const sig = JSON.stringify([allExps, selectedHistoryExp, records]);
+  if(sig === lastHistorySig) return;
+  lastHistorySig = sig;
+
+  tabsEl.innerHTML = allExps.map(e => {
+    const hasData = (hist[String(e)]?.length || 0) > 0;
+    return '<button type="button" class="history-tab" data-exp="' + e + '" aria-pressed="' + (e === selectedHistoryExp) + '">' +
+      'e+' + e + (hasData ? '' : ' (未)') +
+    '</button>';
+  }).join('');
+
+  if(!records.length){
+    $('history-best').textContent = '--';
+    $('history-avg').textContent = '--';
+    listEl.innerHTML = '<div class="hist-empty">資金 e+' + selectedHistoryExp + ' の到達記録はまだありません</div>';
+    return;
+  }
+
+  const bestSec = Math.min(...records.map(r => r.sec));
+  const avgSec = records.reduce((sum, r) => sum + r.sec, 0) / records.length;
+  $('history-best').textContent = formatDuration(bestSec);
+  $('history-avg').textContent = formatDuration(avgSec);
+
+  const newestFirst = [...records].reverse();
+  listEl.innerHTML = newestFirst.map((r, idx) => {
+    const isBest = Math.abs(r.sec - bestSec) < 1e-6;
+    const label = idx === 0 ? '最新' : (idx + 1) + '回前';
+    const runText = (r.rebirth || 0) === 0 ? '初回周回' : '転生 ' + r.rebirth + '回目';
+    return '<div class="hist-row' + (isBest ? ' is-best' : '') + '">' +
+      '<span class="hist-idx">' + label + '</span>' +
+      '<span class="hist-run">' + runText + '</span>' +
+      '<span class="hist-time">' + formatDuration(r.sec) + (isBest ? ' ★' : '') + '</span>' +
+    '</div>';
+  }).join('');
+}
+$('history-tabs').addEventListener('click', e => {
+  const btn = e.target.closest('[data-exp]');
+  if(!btn) return;
+  selectedHistoryExp = Number(btn.dataset.exp);
+  lastHistorySig = '';
+  renderHistory();
+});
+
+let lastAscSig = '';
+function renderAscension(){
+  const card = $('ascension-card');
+  if(!card) return;
+  const unlocked = isAscensionUnlocked(state);
+  card.classList.toggle('locked-asc', !unlocked);
+  const shards = state.ascensionShards || 0;
+  const count = state.ascensionCount || 0;
+  const canAsc = canAscend(state);
+  const reward = ascensionShardReward(state);
+  const ab = ascBonuses(state);
+  const cfg = state.autoSettings || defaultAutoSettings();
+
+  $('asc-shards').textContent = amount(shards) + ' 結晶' + (count > 0 ? ' (昇華 ' + count + '回)' : '');
+  $('asc-info').textContent = unlocked
+    ? '資金 e+100 以上で昇華可能。現在の指数共鳴：×' + ab.expMul.toFixed(2) + ' ／ 昇格費用指数：10^' + ab.rankCostExp.toFixed(1)
+    : '資金 e+100 到達で解放。昇華すると資金・バー・虹ポイントをリセットし、上位資源「昇華結晶」を獲得して指数共鳴や上限突破を研究できます。';
+
+  const btn = $('ascend-btn');
+  btn.disabled = !canAsc;
+  btn.textContent = !unlocked
+    ? '虹彩昇華（資金 e+100 到達で解放）'
+    : canAsc
+      ? '虹彩昇華を実行して +' + amount(reward) + ' 結晶'
+      : '資金 e+100 以上で昇華可能（現在 ' + moneyLog(state.fundsLog) + '）';
+
+  const autoBox = $('asc-auto-box');
+  autoBox.hidden = !ab.autoAscendUnlocked;
+  if(ab.autoAscendUnlocked){
+    const tgl = $('auto-ascend-toggle');
+    const on = Boolean(cfg.autoAscend);
+    tgl.setAttribute('aria-pressed', String(on));
+    tgl.textContent = on ? '自動昇華 ON' : '自動昇華 OFF';
+  }
+
+  const sig = JSON.stringify([unlocked, shards, state.ascUpgrades || {}, ab.autoAscendUnlocked, cfg.ascendTargetShards]);
+  if(sig === lastAscSig) return;
+  lastAscSig = sig;
+
+  if(ab.autoAscendUnlocked){
+    const sel = $('auto-ascend-target');
+    const targets = [1, 3, 5, 10, 25, 50, 100, 250, 500, 1000];
+    sel.innerHTML = targets.map(t =>
+      '<option value="' + t + '"' + ((cfg.ascendTargetShards||10)===t ? ' selected' : '') + '>' + t + ' 結晶以上で自動昇華</option>'
+    ).join('');
+  }
+
+  const listEl = $('asc-list');
+  if(!unlocked){
+    listEl.innerHTML = '';
+    return;
+  }
+  listEl.innerHTML = ascensionUpgrades.map(up => {
+    const lv = (state.ascUpgrades && state.ascUpgrades[up.id]) || 0;
+    const maxed = lv >= up.maxLv;
+    const cost = maxed ? 0 : ascUpgradeCost(up, lv);
+    const affordable = !maxed && shards >= cost;
+    return '<div class="asc-item">' +
+      '<div class="asc-top"><span class="asc-name">' + up.name + '</span><span class="asc-lv">Lv. ' + lv + ' / ' + up.maxLv + '</span></div>' +
+      '<div class="asc-desc">' + up.desc + '</div>' +
+      '<div class="asc-foot"><span class="asc-eff">' + up.effectText(lv) + '</span>' +
+      '<button type="button" class="asc-buy" data-asc-up="' + up.id + '"' + (affordable ? '' : ' disabled') + '>' +
+        (maxed ? '上限到達' : amount(cost) + ' 結晶で強化') +
+      '</button></div>' +
+    '</div>';
+  }).join('');
+}
+$('ascend-btn').onclick = () => {
+  sync();
+  if(!canAscend(state)) return;
+  const reward = ascensionShardReward(state);
+  openModal({
+    title: '虹彩昇華の確認',
+    body: '資金・バー・虹ポイント・虹ポイント強化をリセットして上位次元へ昇華しますか？ 昇華結晶・昇華研究・自動調律の解放状態・虹メダル・称号・桁到達履歴は引き継がれます。',
+    sub: '獲得予定：昇華結晶 +' + amount(reward) + ' 結晶',
+    okText: '昇華する',
+    onConfirm: () => {
+      sync();
+      if(!canAscend(state)) return;
+      const got = performAscension();
+      effect($('effect-veil'), [{opacity:0},{opacity:.65,offset:.22},{opacity:0}], 1100);
+      $('bulk-result').textContent = '虹彩昇華を達成し、昇華結晶を ' + amount(got) + ' 個獲得しました！';
+      wallTime = state.savedAt;
+      save();
+      render();
+    }
+  });
+};
+$('asc-list').addEventListener('click', e => {
+  const btn = e.target.closest('[data-asc-up]');
+  if(!btn) return;
+  sync();
+  if(buyAscUpgrade(btn.dataset.ascUp)){
+    save();
+    render();
+  }
+});
+$('auto-ascend-toggle').onclick = () => {
+  state.autoSettings.autoAscend = !state.autoSettings.autoAscend;
+  save();
+  render();
+};
+$('auto-ascend-target').onchange = e => {
+  state.autoSettings.ascendTargetShards = Number(e.target.value);
+  save();
+  render();
+};
+
+function render(){
+  renderRoadmap();
+  renderAscension();
+  renderAutomation();
+  renderHistory();
+  renderMilestones();
+  renderMedals();
+  $('funds').textContent=moneyLog(state.fundsLog);
+  $('payout').textContent=moneyLog(payoutLog()+Math.log10(combinedFundsMul()));
+  $('points').textContent=amount(points())+' pt';
+  $('point-info').textContent=canRebirth()?'資金が10万倍になるごとに転生報酬が1 pt増えます。':
+    '全10色を解放すると転生できます。';
+  $('rebirth').disabled=!canRebirth();
+  $('rebirth').textContent=canRebirth()?'転生で +'+rebirthReward()+' pt':'転生（虹バー解放で有効）';
+  const gQ=pointQuote('growth'), sQ=pointQuote('speed'), rQ=pointQuote('rank');
+  const pointCost=(q,capped)=>capped?'上限到達':q.count?'+'+amount(q.count)+' 段階 / '+amount(q.cost)+' pt':'購入できるポイントなし';
+  $('growth-effect').textContent=pointCost(gQ,false)+' · 現在は満タン1回につき +'+money((1+state.growthLevel)*combinedIncMul()/100);
+  $('speed-effect').textContent=pointCost(sQ,state.speedLevel>=getSpeedCap())+' · 現在の周期補正 ×'+(.95**state.speedLevel).toFixed(3);
+  $('rank-effect').textContent=pointCost(rQ,state.rankBoostLevel>=getRankBoostCap())+' · 昇格1回あたり ×'+rankMultiplier().toFixed(2);
+  $('point-growth').disabled=!gQ.count||points()<gQ.cost;
+  $('point-speed').disabled=!sQ.count||points()<sQ.cost;
+  $('point-rank').disabled=!rQ.count||points()<rQ.cost;
+  pointModeButtons.forEach(button=>{
+    button.setAttribute('aria-pressed',String(button.dataset.pointMode===pointMode));
+  });
+  state.bars.forEach((bar,i)=>{
+    const duration=period(i);
+    const locked=bar.due===null;
+    const remaining=locked?duration:Math.max(0,bar.due-state.time);
+    const multiplier=money(factor(bar));
+    const rapid=!locked&&duration<=.1;
+    const row=$('row'+i);
+    row.classList.toggle('locked',locked);
+    row.classList.toggle('rapid',rapid);
+    if(!locked&&duration>=.65&&bar.cycles>seenCycles[i]){
+      effect($('meter'+i),[{outline:'1px solid var(--tone)',filter:'brightness(1.7)'},{outline:'1px solid transparent',filter:'brightness(1)'}],320);
+    }
+    seenCycles[i]=bar.cycles;
+    const fill=locked?0:rapid?1:Math.max(0,1-remaining/duration);
+    $('fill'+i).style.transform='scaleX('+fill+')';
+    $('lv'+i).textContent=locked?'未解放':(bar.rank?'昇格 '+bar.rank+' · ':'')+'Lv. '+bar.level;
+    $('time'+i).textContent=locked?'バー'+defs[i-1][0]+' Lv. '+unlockLevel+' で解放':'周期 '+(duration<.1?duration.toExponential(2):duration.toFixed(2))+' 秒 · 満タン +'+money(increment(bar)/100);
+    $('row'+i).title=$('time'+i).textContent;
+    $('mul'+i).textContent='×'+multiplier;
+    $('factor'+i).textContent=multiplier;
+    const {count,costLog}=quote(i);
+    const button=$('buy'+i);
+    const promotion=canPromote(bar);
+    button.classList.toggle('promotion',promotion);
+    $('action'+i).textContent=promotion?'昇格':'';
+    $('action'+i).hidden=!promotion;
+    button.setAttribute('aria-label','バー'+defs[i][0]+(promotion?'を昇格':'を強化'));
+    $('cost'+i).textContent=promotion?'周期 ×45 · 加算 ×'+rankMultiplier().toFixed(2):locked?'解放待ち':bar.level===maxLevel?'上限到達':
+      count?'+'+count+' Lv / '+moneyLog(costLog):'次の1 Lv / '+moneyLog(costLog);
+    button.disabled=!promotion&&(!count||state.fundsLog<costLog);
+  });
+  $('bulk').disabled=defs.every((_,i)=>canPromote(state.bars[i])||$('buy'+i).disabled);
+  modeButtons.forEach(button=>{
+    button.setAttribute('aria-pressed',String(button.dataset.mode===purchaseMode));
+  });
+}
+defs.forEach((_,i)=>{$('buy'+i).onclick=()=>{
+  sync();
+  if(applyBarPurchase(i)) $('bulk-result').textContent='';
+  save();
+  render();
+};});
+modeButtons.forEach(button=>{button.onclick=()=>{
+  purchaseMode=button.dataset.mode;
+  $('bulk-result').textContent='';
+  render();
+};});
+
+$('bulk').onclick=()=>{
+  sync();
+  buyAll();
+  $('bulk-result').textContent='';
+  save();
+  render();
+};
+$('rebirth').onclick=()=>{
+  sync();
+  if(!canRebirth()) return;
+  const reward=rebirthReward();
+  openModal({
+    title:'転生の確認',
+    body:'資金・バーのレベル・昇格・倍率を初期状態に戻して転生しますか？ 虹ポイント・虹ポイント強化・自動調律の解放状態・虹メダル・称号と永続ボーナスは引き継がれます。',
+    sub:'獲得予定：虹ポイント +' + reward + ' pt',
+    okText:'転生する',
+    onConfirm:()=>{
+      sync();
+      if(!canRebirth()) return;
+      const got=rebirth();
+      effect($('effect-veil'),[{opacity:0},{opacity:.45,offset:.24},{opacity:0}],900);
+      $('bulk-result').textContent='転生で虹ポイントを '+got+' pt 獲得しました。';
+      wallTime=state.savedAt;
+      save();
+      render();
+    }
+  });
+};
+pointModeButtons.forEach(button=>{button.onclick=()=>{
+  pointMode=button.dataset.pointMode;
+  render();
+};});
+['growth','speed','rank'].forEach(kind=>{$('point-'+kind).onclick=()=>{
+  sync();
+  spendPoint(kind);
+  save();
+  render();
+};});
+$('reset').onclick=()=>{
+  openModal({
+    title:'データの初期化',
+    body:'バー・資金・虹ポイント・虹メダル・称号をすべて初期状態に戻しますか？',
+    sub:'この操作は取り消せません。',
+    okText:'初期化する',
+    danger:true,
+    onConfirm:()=>{
+      state=fresh();
+      lastDrawItems=[];
+      wallTime=state.savedAt;
+      $('bulk-result').textContent='';
+      save();
+      render();
+    }
+  });
+};
+bindMedalEvents();
+advance(Math.min(maxOffline,Math.max(0,(wallTime-state.savedAt)/1000)),false);
+save();
+render();
+setInterval(()=>{sync();render();},50);
+setInterval(()=>{sync();save();},3000);
+window.addEventListener('pagehide',()=>{sync();save();});
