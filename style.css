@@ -212,6 +212,12 @@ button:disabled { opacity: .54; cursor: default; }
 #point-modes { margin-top: 7px; }
 #point-actions { display: grid; gap: 4px; margin-top: 6px; }
 #point-actions button { text-align: left; }
+.point-btn-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
 
 .medals-card { border-color: #4f698f; background: linear-gradient(145deg, #1b2842, #11192a 78%); }
 .charge-box {
