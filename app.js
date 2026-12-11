@@ -135,7 +135,7 @@ function ascensionShardReward(s=state){
   if(!Number.isFinite(s.fundsLog) || s.fundsLog < ascensionUnlockLog) return 0;
   const over = s.fundsLog - ascensionUnlockLog;
   const mul = milestoneBonuses(s).shardMul * medalBonuses(s).shardMul;
-  return Math.max(1, Math.floor((1 + over / 10) * (1.11 ** over) * mul));
+  return Math.max(1, Math.floor(((1 + over / 10) ** 1.65) * mul));
 }
 function ascBonuses(s=state){
   const u = (s && s.ascUpgrades) || {};
