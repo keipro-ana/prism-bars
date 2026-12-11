@@ -80,12 +80,12 @@ const prismTrials = [
     name: '① 手動共鳴の試練',
     cost: 1,
     duration: 60,
-    targetLog: 25,
+    targetLog: 80,
     disableAuto: true,
     rankCostAdd: 0,
     rankBoostMul: 1.0,
     sparkReward: 1,
-    desc: '自動化がすべて無効。自分の操作と昇格タイミングで資金 e+25 突破を目指します。',
+    desc: '自動化がすべて無効。自分の操作と昇格タイミングで資金 e+80 突破を目指します。',
     rewardText: '周期 ×0.95 / 獲得指数 +0.02（ランクS時）'
   },
   {
@@ -93,12 +93,12 @@ const prismTrials = [
     name: '② 昇格重力の試練',
     cost: 2,
     duration: 75,
-    targetLog: 35,
+    targetLog: 450,
     disableAuto: false,
-    rankCostAdd: 4.0,
+    rankCostAdd: 6.0,
     rankBoostMul: 1.5,
     sparkReward: 2,
-    desc: '昇格費用指数が +4.0 重くなる一方、昇格時の倍率加算が 1.5倍 になります。',
+    desc: '昇格費用指数が +6.0 重くなる一方、昇格時の倍率加算が 1.5倍 になります。資金 e+450 突破を狙います。',
     rewardText: '周期 ×0.93 / 獲得指数 +0.03（ランクS時）'
   },
   {
@@ -106,12 +106,12 @@ const prismTrials = [
     name: '③ 極限スプリントの試練',
     cost: 3,
     duration: 45,
-    targetLog: 30,
+    targetLog: 380,
     disableAuto: false,
-    rankCostAdd: 0,
+    rankCostAdd: 2.0,
     rankBoostMul: 1.0,
     sparkReward: 3,
-    desc: '制限時間45秒の短期決戦。素早い強化と転生・昇華の立ち回りで高ランクを狙います。',
+    desc: '制限時間45秒の短期決戦。素早い強化と昇格の立ち回りで資金 e+380 突破と高ランクを狙います。',
     rewardText: '周期 ×0.92 / 獲得指数 +0.04（ランクS時）'
   }
 ];
@@ -352,7 +352,9 @@ function defaultAutoSettings(){
     autoRebirth: false,
     rebirthTargetPoints: 5,
     autoAscend: false,
-    ascendTargetShards: 10
+    ascendTargetShards: 10,
+    autoAscSpend: false,
+    ascSpendStrategy: 'balanced'
   };
 }
 function autoUnlockedCount(s){
@@ -497,7 +499,9 @@ function load(){
         autoRebirth: Boolean(rawAuto.autoRebirth),
         rebirthTargetPoints: targetPts,
         autoAscend: Boolean(rawAuto.autoAscend),
-        ascendTargetShards: Number.isSafeInteger(rawAuto.ascendTargetShards)&&rawAuto.ascendTargetShards>=1 ? rawAuto.ascendTargetShards : 10
+        ascendTargetShards: Number.isSafeInteger(rawAuto.ascendTargetShards)&&rawAuto.ascendTargetShards>=1 ? rawAuto.ascendTargetShards : 10,
+        autoAscSpend: Boolean(rawAuto.autoAscSpend),
+        ascSpendStrategy: ['balanced','exp','rank','cap','point','chrono'].includes(rawAuto.ascSpendStrategy) ? rawAuto.ascSpendStrategy : 'balanced'
       };
       const curSpeedCap = speedCap + ascBonuses(data).extraSpeedCap;
       const curRankCap = rankBoostCap + ascBonuses(data).extraRankCap;
@@ -970,6 +974,19 @@ function runAutomation(){
       }
     }
   }
+  // ⑥ 昇華結晶の自動割り振り（資金 e+1000 到達で解放）
+  if(isAutoAscSpendUnlocked(state) && cfg.autoAscSpend){
+    let spentAny = false;
+    let guard = 0;
+    while(guard < 100){
+      if(!spendSingleShardByStrategy(cfg.ascSpendStrategy)) break;
+      spentAny = true;
+      guard++;
+    }
+    if(spentAny){
+      save();
+    }
+  }
 }
 function save(){
   try{
@@ -1102,10 +1119,12 @@ function renderAutomation(){
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
   const targetShards = Math.max(1, Number(cfg.ascendTargetShards) || 10);
   const autoAscUnlocked = ascBonuses(state).autoAscendUnlocked;
+  const autoAscSpendUnlocked = isAutoAscSpendUnlocked(state);
   const sig = JSON.stringify([
     autoStages.map(st => st.checkUnlock(state)),
     cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts,
-    autoAscUnlocked, cfg.autoAscend, targetShards
+    autoAscUnlocked, cfg.autoAscend, targetShards,
+    autoAscSpendUnlocked, cfg.autoAscSpend, cfg.ascSpendStrategy
   ]);
   if(sig === lastAutoSig) return;
   lastAutoSig = sig;
@@ -1155,7 +1174,27 @@ function renderAutomation(){
     '<div class="auto-controls">' + ascControlHtml + '</div>' +
   '</div>';
 
-  list.innerHTML = stageCardsHtml + ascCardHtml;
+  const ascSpendOn = Boolean(cfg.autoAscSpend);
+  const spendOpts = [
+    ['balanced', 'バランス配分'],
+    ['exp', '①指数共鳴優先'],
+    ['rank', '②昇格圧縮優先'],
+    ['cap', '③限界突破優先'],
+    ['point', '④増幅炉優先'],
+    ['chrono', '⑤クロノ優先']
+  ].map(([val, lbl]) => '<option value="' + val + '"' + (cfg.ascSpendStrategy===val?' selected':'') + '>' + lbl + '</option>').join('');
+  const ascSpendControlHtml = autoAscSpendUnlocked
+    ? '<button type="button" class="auto-toggle" data-auto-key="autoAscSpend" aria-pressed="' + ascSpendOn + '">' + (ascSpendOn ? '自動割り振り ON' : '自動割り振り OFF') + '</button>' +
+      '<select class="auto-sub-select" data-auto-select="ascSpendStrategy" aria-label="結晶配分方針">' + spendOpts + '</select>'
+    : '<span class="auto-lock-tag">解放条件：資金 e+1000 到達（現在 ' + moneyLog(state.fundsLog) + '）</span>';
+
+  const ascSpendCardHtml = '<div class="auto-item' + (autoAscSpendUnlocked ? ' unlocked' : '') + '">' +
+    '<div class="auto-top"><span class="auto-name">⑥ 結晶自動割り振り</span><span class="bonus-chip">e+1000</span></div>' +
+    '<div class="auto-desc">所持している昇華結晶を、選択した方針に従って昇華強化へ自動で割り振ります。</div>' +
+    '<div class="auto-controls">' + ascSpendControlHtml + '</div>' +
+  '</div>';
+
+  list.innerHTML = stageCardsHtml + ascCardHtml + ascSpendCardHtml;
 }
 
 $('auto-list').addEventListener('click', e => {
@@ -1379,6 +1418,47 @@ $('asc-list').addEventListener('click', e => {
 });
 
 
+function isAutoAscSpendUnlocked(s=state){
+  return Boolean(s && Number.isFinite(s.fundsLog) && s.fundsLog >= 1000);
+}
+function spendSingleShardByStrategy(strategy){
+  const shards = state.ascensionShards || 0;
+  if(shards <= 0) return false;
+  if(!state.ascUpgrades) state.ascUpgrades = {};
+  const orderMap = {
+    balanced: ['expResonance', 'pointAmp', 'capBreaker', 'rankCompress', 'chronoCore'],
+    exp: ['expResonance', 'capBreaker', 'pointAmp', 'rankCompress', 'chronoCore'],
+    rank: ['rankCompress', 'expResonance', 'capBreaker', 'pointAmp', 'chronoCore'],
+    cap: ['capBreaker', 'expResonance', 'pointAmp', 'rankCompress', 'chronoCore'],
+    point: ['pointAmp', 'expResonance', 'capBreaker', 'rankCompress', 'chronoCore'],
+    chrono: ['chronoCore', 'expResonance', 'pointAmp', 'capBreaker', 'rankCompress']
+  };
+  const order = orderMap[strategy] || orderMap.balanced;
+  if(strategy === 'balanced'){
+    const candidates = ascensionUpgrades
+      .map(up => {
+        const lv = state.ascUpgrades[up.id] || 0;
+        const cost = lv >= up.maxLv ? Infinity : ascUpgradeCost(up, lv);
+        return { id: up.id, cost };
+      })
+      .filter(c => c.cost <= shards)
+      .sort((a, b) => a.cost - b.cost);
+    if(!candidates.length) return false;
+    return buyAscUpgrade(candidates[0].id);
+  }
+  for(const id of order){
+    const up = ascensionUpgrades.find(u => u.id === id);
+    if(!up) continue;
+    const lv = state.ascUpgrades[up.id] || 0;
+    if(lv >= up.maxLv) continue;
+    const cost = ascUpgradeCost(up, lv);
+    if(cost <= shards){
+      return buyAscUpgrade(up.id);
+    }
+  }
+  return false;
+}
+
 function isAutoActionReady(){
   const cfg = state.autoSettings || defaultAutoSettings();
   const rebirthReady = autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth() &&
@@ -1417,9 +1497,18 @@ function render(){
   $('rebirth').textContent=canRebirth()?'転生で +'+rebirthReward()+' pt':'転生（虹バー解放で有効）';
   const gQ=pointQuote('growth'), sQ=pointQuote('speed'), rQ=pointQuote('rank');
   const pointCost=(q,capped)=>capped?'上限到達':q.count?'+'+amount(q.count)+' 段階 / '+amount(q.cost)+' pt':'購入できるポイントなし';
-  $('growth-effect').textContent='Lv. '+state.growthLevel+' / ∞ · '+pointCost(gQ,false)+' · 現在は満タン1回につき +'+money((1+state.growthLevel)*combinedIncMul()/100);
-  $('speed-effect').textContent='Lv. '+state.speedLevel+' / '+getSpeedCap()+' · '+pointCost(sQ,state.speedLevel>=getSpeedCap())+' · 現在の周期補正 ×'+(.95**state.speedLevel).toFixed(3);
-  $('rank-effect').textContent='Lv. '+state.rankBoostLevel+' / '+getRankBoostCap()+' · '+pointCost(rQ,state.rankBoostLevel>=getRankBoostCap())+' · 昇格1回あたり ×'+rankMultiplier().toFixed(2);
+  const setPointLv=(id,lv,cap)=>{
+    const el=$(id);
+    if(!el) return;
+    el.textContent='Lv. '+lv+' / '+cap;
+    el.className='asc-lv';
+  };
+  setPointLv('growth-lv',state.growthLevel,'∞');
+  setPointLv('speed-lv',state.speedLevel,getSpeedCap());
+  setPointLv('rank-lv',state.rankBoostLevel,getRankBoostCap());
+  $('growth-effect').textContent=pointCost(gQ,false)+' · 現在は満タン1回につき +'+money((1+state.growthLevel)*combinedIncMul()/100);
+  $('speed-effect').textContent=pointCost(sQ,state.speedLevel>=getSpeedCap())+' · 現在の周期補正 ×'+(.95**state.speedLevel).toFixed(3);
+  $('rank-effect').textContent=pointCost(rQ,state.rankBoostLevel>=getRankBoostCap())+' · 昇格1回あたり ×'+rankMultiplier().toFixed(2);
   $('point-growth').disabled=!gQ.count||points()<gQ.cost;
   $('point-speed').disabled=!sQ.count||points()<sQ.cost;
   $('point-rank').disabled=!rQ.count||points()<rQ.cost;
