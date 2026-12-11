@@ -20,8 +20,8 @@ function getPromoMultiplier(s=state){
 function getRankPeriod(s=state){
   return (levelSpeedFactor**maxLevel)*getPromoMultiplier(s);
 }
-function getMaxRank(s=state){
-  return Math.floor(Math.log(1e275)/Math.log(getRankPeriod(s)));
+function getMaxRank(){
+  return 10000;
 }
 const valueLimit=1e290;
 const rankCostExponent=14;
@@ -540,7 +540,7 @@ function parseSaveData(rawInput){
       };
       const curSpeedCap = speedCap + ascBonuses(data).extraSpeedCap;
       const curRankCap = rankBoostCap + ascBonuses(data).extraRankCap;
-      const dataMaxRank = getMaxRank(data);
+      const dataMaxRank = getMaxRank();
       if(!Number.isSafeInteger(data.totalPoints)||data.totalPoints<0) return fresh();
       if(![data.growthLevel,data.speedLevel,data.rankBoostLevel].every(n=>Number.isSafeInteger(n)&&n>=0) ||
          data.speedLevel>curSpeedCap||data.rankBoostLevel>curRankCap) return fresh();
@@ -594,7 +594,7 @@ const getRankBoostCap=()=>rankBoostCap+ascBonuses(state).extraRankCap;
 const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul(),state);
 const rankMultiplier=()=>(2+state.rankBoostLevel*0.5+medalBonuses(state).rankBonus)*(getActiveTrialDef()?.rankBoostMul||1);
 const increment=bar=>Math.min(valueLimit,(1+state.growthLevel)*combinedIncMul()*(rankMultiplier()**bar.rank));
-const canPromote=bar=>bar.due!==null&&bar.level===maxLevel&&bar.rank<getMaxRank(state);
+const canPromote=bar=>bar.due!==null&&bar.level===maxLevel;
 const spentPoints=()=>upgradeCostRange(0,state.growthLevel,5)+upgradeCostRange(0,state.speedLevel,3)+upgradeCostRange(0,state.rankBoostLevel,3);
 const points=()=>state.totalPoints-spentPoints();
 const canRebirth=()=>state.bars.at(-1).due!==null;
