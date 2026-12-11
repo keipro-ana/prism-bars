@@ -7,6 +7,17 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <main id="game" data-mobile-panel="bars">
+<div class="trial-banner" id="trial-banner" hidden>
+  <div class="trial-banner-main">
+    <strong id="trial-active-name">試練中</strong>
+    <span id="trial-active-timer">残り 0.0秒</span>
+    <span id="trial-active-goal">目標 e+25 / 現在 0</span>
+  </div>
+  <div class="trial-banner-actions">
+    <button type="button" id="trial-finish-btn">結果確定して帰還</button>
+    <button type="button" id="trial-abort-btn">中断して帰還</button>
+  </div>
+</div>
 <header>
   <div>
     <span class="emblem" aria-hidden="true"></span>
@@ -55,6 +66,14 @@
       <div style="margin-top:6px;"><button type="button" id="ascend-btn">虹彩昇華（資金 e+100 で解放）</button></div>
 
       <div id="asc-list"></div>
+      <div class="trial-section" id="trial-section">
+        <div class="between trial-head">
+          <h3>試練のプリズム（制約チャレンジ）</h3>
+          <span class="trial-spark-pill" id="trial-spark">輝き 0 · 周期 ×1.000</span>
+        </div>
+        <p class="label" id="trial-info">昇華後に解放。昇華結晶を消費して特殊ルールの短期試練に挑み、達成ランクに応じて本編のバー周期短縮や獲得倍率を強化します（本編データは自動退避され安全に復帰します）。</p>
+        <div id="trial-list"></div>
+      </div>
     </section>
     <section class="card points-card" aria-label="虹ポイント強化">
       <div class="between"><h2>虹ポイント</h2><strong id="points"></strong></div>
