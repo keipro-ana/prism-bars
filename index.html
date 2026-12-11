@@ -15,7 +15,11 @@
       <span class="title-badge"><span id="title-name">微光の観測者</span><span class="evo-pill" id="evo-label">虹彩 Lv.1</span></span>
     </div>
   </div>
-  <button id="reset">初期化</button>
+  <div class="header-actions">
+    <button type="button" id="toggle-bgm" aria-pressed="true">BGM ON</button>
+    <button type="button" id="toggle-se" aria-pressed="true">SE ON</button>
+    <button id="reset">初期化</button>
+  </div>
 </header>
 <section class="card hero">
 <div class="score"><div><p class="label">資金</p><strong class="big" id="funds">0</strong></div><div><p class="label">次の満タンで獲得</p><strong class="big" id="payout">1.00</strong></div></div>
@@ -133,6 +137,7 @@
     </div>
   </div>
 </div>
+<script src="sound.js"></script>
 <script src="medals.js"></script>
 <script src="titles.js"></script>
 <script src="app.js"></script>

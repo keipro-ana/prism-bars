@@ -113,6 +113,7 @@ function evaluateMilestones(notify=true){
   }
   const nextEvo=evolutionTier(state);
   if(notify&&newly.length){
+    if(typeof playSe==='function') playSe('milestone');
     for(const m of newly){
       showToast('称号獲得：「'+m.name+'」',m.rewardText);
     }

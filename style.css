@@ -977,3 +977,15 @@ body[data-evo="8"] .hero::before {
   .road-desc { display: none; }
   .road-step.is-active .road-desc { display: block; }
 }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#toggle-bgm[aria-pressed="true"],
+#toggle-se[aria-pressed="true"] {
+  border-color: #7cd8ff;
+  background: linear-gradient(#1f3a5c, #182942);
+  color: #dcf7ff;
+}

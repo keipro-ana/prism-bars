@@ -352,6 +352,7 @@ panelButtons.forEach(button=>{
   button.onclick=()=>{
     $('game').dataset.mobilePanel=button.dataset.panel;
     panelButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+    if(typeof playSe==='function') playSe('click');
   };
 });
 const pointModeButtons=Array.from(document.querySelectorAll("[data-point-mode]"));
@@ -1108,6 +1109,7 @@ $('ascend-btn').onclick = () => {
       sync();
       if(!canAscend(state)) return;
       const got = performAscension();
+      if(typeof playSe==='function') playSe('ascend');
       effect($('effect-veil'), [{opacity:0},{opacity:.65,offset:.22},{opacity:0}], 1100);
       $('bulk-result').textContent = '虹彩昇華を達成し、昇華結晶を ' + amount(got) + ' 個獲得しました！';
       wallTime = state.savedAt;
@@ -1121,6 +1123,7 @@ $('asc-list').addEventListener('click', e => {
   if(!btn) return;
   sync();
   if(buyAscUpgrade(btn.dataset.ascUp)){
+    if(typeof playSe==='function') playSe('point');
     save();
     render();
   }
@@ -1212,7 +1215,11 @@ function render(){
 }
 defs.forEach((_,i)=>{$('buy'+i).onclick=()=>{
   sync();
-  if(applyBarPurchase(i)) $('bulk-result').textContent='';
+  const wasPromo=canPromote(state.bars[i]);
+  if(applyBarPurchase(i)){
+    $('bulk-result').textContent='';
+    if(typeof playSe==='function') playSe(wasPromo?'promote':'upgrade');
+  }
   save();
   render();
 };});
@@ -1225,6 +1232,7 @@ modeButtons.forEach(button=>{button.onclick=()=>{
 $('bulk').onclick=()=>{
   sync();
   buyAll();
+  if(typeof playSe==='function') playSe('upgrade');
   $('bulk-result').textContent='';
   save();
   render();
@@ -1242,6 +1250,7 @@ $('rebirth').onclick=()=>{
       sync();
       if(!canRebirth()) return;
       const got=rebirth();
+      if(typeof playSe==='function') playSe('rebirth');
       effect($('effect-veil'),[{opacity:0},{opacity:.45,offset:.24},{opacity:0}],900);
       $('bulk-result').textContent='転生で虹ポイントを '+got+' pt 獲得しました。';
       wallTime=state.savedAt;
@@ -1256,7 +1265,7 @@ pointModeButtons.forEach(button=>{button.onclick=()=>{
 };});
 ['growth','speed','rank'].forEach(kind=>{$('point-'+kind).onclick=()=>{
   sync();
-  spendPoint(kind);
+  if(spendPoint(kind)>0 && typeof playSe==='function') playSe('point');
   save();
   render();
 };});
@@ -1277,6 +1286,7 @@ $('reset').onclick=()=>{
     }
   });
 };
+if(typeof bindSoundControls==='function') bindSoundControls();
 bindMedalEvents();
 advance(Math.min(maxOffline,Math.max(0,(wallTime-state.savedAt)/1000)),false);
 save();

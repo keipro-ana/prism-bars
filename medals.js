@@ -108,6 +108,9 @@ function drawMedals(times){
   }
   lastDrawItems=results;
   const top=results.reduce((best,cur)=>rarityRank[cur.medal.rarity]>rarityRank[best.medal.rarity]?cur:best,results[0]);
+  if(typeof playSe==='function'){
+    playSe(rarityRank[top.medal.rarity]>=3 ? 'medalRare' : 'medal');
+  }
   if(rarityRank[top.medal.rarity]>=3){
     showToast('['+top.medal.rarity+'] '+top.medal.name+' メダル獲得！',top.medal.effText);
   }
