@@ -68,7 +68,7 @@ const autoStages = [
     id: 'autoRebirth',
     name: '④ 自動転生',
     unlockText: '解放条件：全10色のバーを5回昇格',
-    desc: '転生可能かつ目標獲得pt以上に達すると、自動で転生を実行して周回します。',
+    desc: '転生可能かつ指定した目標ポイント以上に達すると、自動で転生を実行して周回します。',
     rebirthPct: 30,
     checkCondition: s => allBarsRankAtLeast(s.bars, 5),
     checkUnlock: s => isAutoStageUnlocked(s, 'autoRebirth')
@@ -167,7 +167,7 @@ function defaultAutoSettings(){
     autoPoints: false,
     pointStrategy: 'balanced',
     autoRebirth: false,
-    rebirthTargetOffset: 2,
+    rebirthTargetPoints: 5,
     autoAscend: false,
     ascendTargetShards: 10
   };
@@ -183,12 +183,23 @@ function autoRebirthMultiplier(s){
   return 1 + pct / 100;
 }
 
+const stageMilestones = [
+  { id: 'all_bars', label: '１．全10色解放', emptyText: '全10色のバー解放' },
+  { id: 'funds_1e100', label: '２．e+100到達', emptyText: '資金 e+100 到達' }
+];
+function defaultStageHistory(){
+  return { all_bars: [], funds_1e100: [] };
+}
+function defaultStageReachedFlags(){
+  return { all_bars: false, funds_1e100: false };
+}
+
 function fresh(){
   return {
-    cycleVersion:4,fundsLog:zeroLog,time:0,runTime:0,maxRecordedExp:0,savedAt:Date.now(),
+    cycleVersion:4,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
     totalPoints:0,growthLevel:0,speedLevel:0,rankBoostLevel:0,
     rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},
-    unlockedMilestones:[],unlockedAutoStages:[],expHistory:{},
+    unlockedMilestones:[],unlockedAutoStages:[],stageHistory:defaultStageHistory(),stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:0,medalChargeSec:0,medalCounts:{},autoSettings:defaultAutoSettings(),
     bars:defs.map(([, ,period],i)=>({level:0,rank:0,cycles:0,bonusSteps:0,due:i===0?period/gameSpeed:null}))
   };
@@ -236,14 +247,13 @@ function load(){
         ? Array.from(new Set(data.unlockedAutoStages.map(id=>id==='smartBulk'?'autoBar':id).filter(id=>autoStages.some(st=>st.id===id))))
         : [];
       data.runTime = Number.isFinite(data.runTime)&&data.runTime>=0 ? data.runTime : 0;
-      const curExpStep = Number.isFinite(data.fundsLog)&&data.fundsLog>=10 ? Math.floor(data.fundsLog/10)*10 : 0;
-      data.maxRecordedExp = Number.isInteger(data.maxRecordedExp)&&data.maxRecordedExp>=0 ? Math.max(data.maxRecordedExp, curExpStep) : curExpStep;
-      const cleanHist = {};
-      if(data.expHistory && typeof data.expHistory === 'object'){
-        for(const [k, arr] of Object.entries(data.expHistory)){
-          const expNum = Number(k);
-          if(Number.isInteger(expNum) && expNum >= 10 && expNum % 10 === 0 && Array.isArray(arr)){
-            cleanHist[String(expNum)] = arr
+      delete data.maxRecordedExp;
+      delete data.expHistory;
+      const cleanStageHist = defaultStageHistory();
+      if(data.stageHistory && typeof data.stageHistory === 'object'){
+        for(const sm of stageMilestones){
+          if(Array.isArray(data.stageHistory[sm.id])){
+            cleanStageHist[sm.id] = data.stageHistory[sm.id]
               .filter(item => item && Number.isFinite(item.sec) && item.sec >= 0)
               .slice(-10)
               .map(item => ({
@@ -253,7 +263,14 @@ function load(){
           }
         }
       }
-      data.expHistory = cleanHist;
+      data.stageHistory = cleanStageHist;
+      const allOpenNow = Array.isArray(data.bars) && data.bars.at(-1)?.due !== null;
+      const e100Now = Number.isFinite(data.fundsLog) && data.fundsLog >= 100;
+      const rawFlags = (data.stageReachedFlags && typeof data.stageReachedFlags === 'object') ? data.stageReachedFlags : {};
+      data.stageReachedFlags = {
+        all_bars: Boolean(rawFlags.all_bars) || allOpenNow,
+        funds_1e100: Boolean(rawFlags.funds_1e100) || e100Now
+      };
       delete data.medalSpentPoints;
       data.medalTickets = Number.isInteger(data.medalTickets)&&data.medalTickets>=0
         ? Math.min(maxMedalTickets,data.medalTickets)
@@ -281,13 +298,21 @@ function load(){
       data.ascUpgrades = cleanAscUp;
       data.ascensionUnlocked = Boolean(data.ascensionUnlocked) || data.ascensionCount > 0 || data.ascensionShards > 0 || (Number.isFinite(data.fundsLog) && data.fundsLog >= ascensionUnlockLog);
       const rawAuto=(data.autoSettings&&typeof data.autoSettings==='object')?data.autoSettings:{};
+      let targetPts = Number.isSafeInteger(rawAuto.rebirthTargetPoints) && rawAuto.rebirthTargetPoints >= 1
+        ? rawAuto.rebirthTargetPoints
+        : null;
+      if(targetPts === null){
+        const off = Number.isInteger(rawAuto.rebirthTargetOffset) && rawAuto.rebirthTargetOffset >= 0 ? rawAuto.rebirthTargetOffset : 2;
+        const baseMin = Math.max(1, Math.floor((1 + milestoneBonuses(data).rebirthBonus + medalBonuses(data).rebirthBonus) * autoRebirthMultiplier(data) * ascBonuses(data).pointMul));
+        targetPts = baseMin + off;
+      }
       data.autoSettings={
         autoBar: Boolean(rawAuto.autoBar),
         autoPromote: Boolean(rawAuto.autoPromote),
         autoPoints: Boolean(rawAuto.autoPoints),
         pointStrategy: ['balanced','speed','growth','rank'].includes(rawAuto.pointStrategy) ? rawAuto.pointStrategy : 'balanced',
         autoRebirth: Boolean(rawAuto.autoRebirth),
-        rebirthTargetOffset: Number.isInteger(rawAuto.rebirthTargetOffset)&&rawAuto.rebirthTargetOffset>=0&&rawAuto.rebirthTargetOffset<=50 ? rawAuto.rebirthTargetOffset : 2,
+        rebirthTargetPoints: targetPts,
         autoAscend: Boolean(rawAuto.autoAscend),
         ascendTargetShards: Number.isSafeInteger(rawAuto.ascendTargetShards)&&rawAuto.ascendTargetShards>=1 ? rawAuto.ascendTargetShards : 10
       };
@@ -314,7 +339,7 @@ function load(){
           data.unlockedAutoStages.push(st.id);
         }
       }
-      data.cycleVersion=3;
+      data.cycleVersion=4;
       return data;
     }
   }catch{}
@@ -363,17 +388,22 @@ function showToast(title,sub){
     setTimeout(()=>el.remove(),300);
   },3600);
 }
+function cloneStageHistory(stageHistory){
+  const cloned=defaultStageHistory();
+  if(stageHistory && typeof stageHistory==='object'){
+    for(const sm of stageMilestones){
+      if(Array.isArray(stageHistory[sm.id])){
+        cloned[sm.id]=stageHistory[sm.id].map(x=>({...x}));
+      }
+    }
+  }
+  return cloned;
+}
 function rebirth(){
   if(!canRebirth()) return 0;
   const reward=rebirthReward();
-  const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,unlockedMilestones,unlockedAutoStages,expHistory,medalTickets,medalChargeSec,medalCounts,autoSettings}=state;
+  const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings}=state;
   const nextRebirthCount=(rebirthCount||0)+1;
-  const clonedHist={};
-  if(expHistory && typeof expHistory==='object'){
-    for(const [k, arr] of Object.entries(expHistory)){
-      if(Array.isArray(arr)) clonedHist[k]=arr.map(x=>({...x}));
-    }
-  }
   state={
     ...fresh(),
     totalPoints:totalPoints+reward,
@@ -385,7 +415,8 @@ function rebirth(){
     ascUpgrades:{...(ascUpgrades||{})},
     unlockedMilestones:[...(unlockedMilestones||[])],
     unlockedAutoStages:[...(unlockedAutoStages||[])],
-    expHistory:clonedHist,
+    stageHistory:cloneStageHistory(stageHistory),
+    stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:medalTickets||0,
     medalChargeSec:medalChargeSec||0,
     medalCounts:{...(medalCounts||{})},
@@ -398,13 +429,7 @@ function rebirth(){
 function performAscension(){
   if(!canAscend(state)) return 0;
   const shards=ascensionShardReward(state);
-  const {rebirthCount,ascensionCount,ascensionShards,ascUpgrades,unlockedMilestones,unlockedAutoStages,expHistory,medalTickets,medalChargeSec,medalCounts,autoSettings}=state;
-  const clonedHist={};
-  if(expHistory && typeof expHistory==='object'){
-    for(const [k, arr] of Object.entries(expHistory)){
-      if(Array.isArray(arr)) clonedHist[k]=arr.map(x=>({...x}));
-    }
-  }
+  const {rebirthCount,ascensionCount,ascensionShards,ascUpgrades,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings}=state;
   state={
     ...fresh(),
     rebirthCount:rebirthCount||0,
@@ -414,7 +439,8 @@ function performAscension(){
     ascUpgrades:{...(ascUpgrades||{})},
     unlockedMilestones:[...(unlockedMilestones||[])],
     unlockedAutoStages:[...(unlockedAutoStages||[])],
-    expHistory:clonedHist,
+    stageHistory:cloneStageHistory(stageHistory),
+    stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:medalTickets||0,
     medalChargeSec:medalChargeSec||0,
     medalCounts:{...(medalCounts||{})},
@@ -495,24 +521,30 @@ function addCycles(bar,count){
   bar.cycles=Math.min(valueLimit,bar.cycles+count);
   bar.bonusSteps=Math.min(valueLimit,bar.bonusSteps+count*(increment(bar)-1));
 }
-function recordExpMilestones(atRunTime){
-  if(!Number.isFinite(state.fundsLog) || state.fundsLog < 10) return;
-  const reachedStep = Math.floor(state.fundsLog / 10) * 10;
-  let prev = state.maxRecordedExp || 0;
-  if(reachedStep <= prev) return;
-  if(!state.expHistory || typeof state.expHistory !== 'object') state.expHistory = {};
-  for(let exp = prev + 10; exp <= reachedStep; exp += 10){
-    const keyExp = String(exp);
-    if(!Array.isArray(state.expHistory[keyExp])) state.expHistory[keyExp] = [];
-    state.expHistory[keyExp].push({
-      sec: Math.max(0, atRunTime),
-      rebirth: state.rebirthCount || 0
-    });
-    if(state.expHistory[keyExp].length > 10){
-      state.expHistory[keyExp] = state.expHistory[keyExp].slice(-10);
+function recordStageMilestones(atRunTime){
+  if(!state.stageHistory || typeof state.stageHistory !== 'object'){
+    state.stageHistory = defaultStageHistory();
+  }
+  if(!state.stageReachedFlags || typeof state.stageReachedFlags !== 'object'){
+    state.stageReachedFlags = defaultStageReachedFlags();
+  }
+  const conditions = {
+    all_bars: canRebirth(),
+    funds_1e100: Number.isFinite(state.fundsLog) && state.fundsLog >= 100
+  };
+  for(const sm of stageMilestones){
+    if(conditions[sm.id] && !state.stageReachedFlags[sm.id]){
+      state.stageReachedFlags[sm.id] = true;
+      if(!Array.isArray(state.stageHistory[sm.id])) state.stageHistory[sm.id] = [];
+      state.stageHistory[sm.id].push({
+        sec: Math.max(0, atRunTime || 0),
+        rebirth: state.rebirthCount || 0
+      });
+      if(state.stageHistory[sm.id].length > 10){
+        state.stageHistory[sm.id] = state.stageHistory[sm.id].slice(-10);
+      }
     }
   }
-  state.maxRecordedExp = reachedStep;
 }
 function advance(seconds, countCharge=true){
   if(countCharge && seconds>0){
@@ -546,7 +578,7 @@ function advance(seconds, countCharge=true){
       },zeroLog);
       state.fundsLog=addLogs(state.fundsLog,totalLog);
       state.runTime=(state.runTime||0)+dt;
-      recordExpMilestones(state.runTime);
+      recordStageMilestones(state.runTime);
       state.bars.forEach((bar,i)=>{if(counts[i]) addCycles(bar,counts[i]);});
     }
     evaluateMilestones(true);
@@ -568,13 +600,14 @@ function advance(seconds, countCharge=true){
     }
     const rewardLog=payoutLog()+fundsGainLog;
     state.fundsLog=addLogs(state.fundsLog,rewardLog);
-    recordExpMilestones(state.runTime);
+    recordStageMilestones(state.runTime);
     addCycles(bar,1);
     bar.due+=periods[first];
   }
   const remDt=Math.max(0,seconds-consumed);
   if(remDt>0) state.runTime=(state.runTime||0)+remDt;
   for(const bar of state.bars) if(bar.due!==null) bar.due-=seconds;
+  recordStageMilestones(state.runTime);
   evaluateMilestones(true);
 }
 function sync(){
@@ -605,6 +638,7 @@ function upgrade(i){
     const next=state.bars[j];
     if(next.due===null) next.due=state.time+period(j);
   }
+  recordStageMilestones(state.runTime || 0);
   evaluateMilestones(true);
   return count;
 }
@@ -702,6 +736,7 @@ function runAutomation(){
           const next=state.bars[j];
           if(next.due===null) next.due=state.time+period(j);
         }
+        recordStageMilestones(state.runTime || 0);
         evaluateMilestones(true);
       }
     }
@@ -716,8 +751,8 @@ function runAutomation(){
   }
   // ④ 自動転生
   if(autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth()){
-    const minRebirthGain = Math.max(1, Math.floor((1 + milestoneBonuses(state).rebirthBonus + medalBonuses(state).rebirthBonus) * autoRebirthMultiplier(state) * ascBonuses(state).pointMul) + (cfg.rebirthTargetOffset||0));
-    if(rebirthReward() >= minRebirthGain){
+    const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
+    if(rebirthReward() >= targetPts){
       const got = rebirth();
       if(got > 0){
         $('bulk-result').textContent = '自動転生で虹ポイントを ' + got + ' pt 獲得しました。';
@@ -854,11 +889,10 @@ function renderAutomation(){
     ? '①は全10色のバーをそれぞれ2回昇格（現在 ' + rank2DoneCount + ' / 10 色達成）で解放され、②〜④も段階的に解放されます（最大 +' + (autoStages.reduce((a,b)=>a+b.rebirthPct,0)) + '% ボーナス）。'
     : '覚醒段階 ' + unlockedCnt + ' / ' + autoStages.length + ' 解放中！解放段階に応じて転生時の獲得ポイントに +' + bonusPct + '% のボーナスが乗ります。';
 
-  const baseMin = Math.max(1, Math.floor((1 + milestoneBonuses(state).rebirthBonus + medalBonuses(state).rebirthBonus) * autoRebirthMultiplier(state) * ascBonuses(state).pointMul));
+  const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
   const sig = JSON.stringify([
     autoStages.map(st => st.checkUnlock(state)),
-    cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, cfg.rebirthTargetOffset,
-    baseMin
+    cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts
   ]);
   if(sig === lastAutoSig) return;
   lastAutoSig = sig;
@@ -886,11 +920,8 @@ function renderAutomation(){
                     '<select class="auto-sub-select" data-auto-select="pointStrategy" aria-label="ポイント配分方針">' + opts + '</select>';
     } else if(st.id === 'autoRebirth'){
       const on = Boolean(cfg.autoRebirth);
-      const opts = [0, 1, 2, 3, 5, 8, 12].map(off =>
-        '<option value="' + off + '"' + ((cfg.rebirthTargetOffset||0)===off?' selected':'') + '>獲得 ' + (baseMin + off) + ' pt以上で転生</option>'
-      ).join('');
       controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoRebirth" aria-pressed="' + on + '">' + (on ? '自動転生 ON' : '自動転生 OFF') + '</button>' +
-                    '<select class="auto-sub-select" data-auto-select="rebirthTargetOffset" aria-label="自動転生の目標ポイント">' + opts + '</select>';
+                    '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="rebirthTargetPoints" min="1" step="1" value="' + targetPts + '" aria-label="自動転生の目標ポイント"> pt以上で転生</label>';
     }
     return '<div class="auto-item' + (unlocked ? ' unlocked' : '') + '">' +
       '<div class="auto-top"><span class="auto-name">' + st.name + '</span><span class="bonus-chip">転生 +' + st.rebirthPct + '%</span></div>' +
@@ -910,14 +941,25 @@ $('auto-list').addEventListener('click', e => {
 });
 $('auto-list').addEventListener('change', e => {
   const sel = e.target.closest('[data-auto-select]');
-  if(!sel) return;
-  const k = sel.dataset.autoSelect;
-  state.autoSettings[k] = k === 'rebirthTargetOffset' ? Number(sel.value) : sel.value;
-  save();
-  render();
+  if(sel){
+    const k = sel.dataset.autoSelect;
+    state.autoSettings[k] = sel.value;
+    save();
+    render();
+    return;
+  }
+  const inp = e.target.closest('[data-auto-num]');
+  if(inp){
+    const k = inp.dataset.autoNum;
+    const val = Math.max(1, Math.floor(Number(inp.value) || 1));
+    inp.value = String(val);
+    state.autoSettings[k] = val;
+    save();
+    render();
+  }
 });
 
-let selectedHistoryExp = 10;
+let selectedHistoryStage = 'all_bars';
 let lastHistorySig = '';
 function formatDuration(sec){
   if(!Number.isFinite(sec) || sec < 0) return '--';
@@ -934,31 +976,26 @@ function renderHistory(){
   const listEl = $('history-list');
   if(!tabsEl || !listEl) return;
   $('run-elapsed').textContent = '現在周回 ' + formatDuration(state.runTime || 0);
-  const hist = state.expHistory || {};
-  const recordedExps = Object.keys(hist).map(Number).filter(n => Number.isInteger(n) && n >= 10 && hist[String(n)]?.length > 0);
-  const maxExp = Math.max(40, ...recordedExps, (state.maxRecordedExp || 0) + 10);
-  const allExps = [];
-  for(let e = 10; e <= maxExp; e += 10) allExps.push(e);
-  if(!allExps.includes(selectedHistoryExp)){
-    selectedHistoryExp = recordedExps.length ? Math.max(...recordedExps) : 10;
-  }
+  const hist = state.stageHistory || {};
+  const activeStage = stageMilestones.some(s => s.id === selectedHistoryStage) ? selectedHistoryStage : 'all_bars';
+  const stageMeta = stageMilestones.find(s => s.id === activeStage) || stageMilestones[0];
+  const records = Array.isArray(hist[activeStage]) ? hist[activeStage] : [];
 
-  const records = Array.isArray(hist[String(selectedHistoryExp)]) ? hist[String(selectedHistoryExp)] : [];
-  const sig = JSON.stringify([allExps, selectedHistoryExp, records]);
+  const sig = JSON.stringify([activeStage, records]);
   if(sig === lastHistorySig) return;
   lastHistorySig = sig;
 
-  tabsEl.innerHTML = allExps.map(e => {
-    const hasData = (hist[String(e)]?.length || 0) > 0;
-    return '<button type="button" class="history-tab" data-exp="' + e + '" aria-pressed="' + (e === selectedHistoryExp) + '">' +
-      'e+' + e + (hasData ? '' : ' (未)') +
+  tabsEl.innerHTML = stageMilestones.map(sm => {
+    const hasData = (hist[sm.id]?.length || 0) > 0;
+    return '<button type="button" class="history-tab" data-stage="' + sm.id + '" aria-pressed="' + (sm.id === activeStage) + '">' +
+      sm.label + (hasData ? '' : ' (未)') +
     '</button>';
   }).join('');
 
   if(!records.length){
     $('history-best').textContent = '--';
     $('history-avg').textContent = '--';
-    listEl.innerHTML = '<div class="hist-empty">資金 e+' + selectedHistoryExp + ' の到達記録はまだありません</div>';
+    listEl.innerHTML = '<div class="hist-empty">「' + stageMeta.emptyText + '」の到達記録はまだありません</div>';
     return;
   }
 
@@ -980,9 +1017,9 @@ function renderHistory(){
   }).join('');
 }
 $('history-tabs').addEventListener('click', e => {
-  const btn = e.target.closest('[data-exp]');
+  const btn = e.target.closest('[data-stage]');
   if(!btn) return;
-  selectedHistoryExp = Number(btn.dataset.exp);
+  selectedHistoryStage = btn.dataset.stage;
   lastHistorySig = '';
   renderHistory();
 });
@@ -1060,7 +1097,7 @@ $('ascend-btn').onclick = () => {
   const reward = ascensionShardReward(state);
   openModal({
     title: '虹彩昇華の確認',
-    body: '資金・バー・虹ポイント・虹ポイント強化をリセットして上位次元へ昇華しますか？ 昇華結晶・昇華研究・自動調律の解放状態・虹メダル・称号・桁到達履歴は引き継がれます。',
+    body: '資金・バー・虹ポイント・虹ポイント強化をリセットして上位次元へ昇華しますか？ 昇華結晶・昇華研究・自動調律の解放状態・虹メダル・称号・到達タイム履歴は引き継がれます。',
     sub: '獲得予定：昇華結晶 +' + amount(reward) + ' 結晶',
     okText: '昇華する',
     onConfirm: () => {
@@ -1095,6 +1132,18 @@ $('auto-ascend-target').onchange = e => {
   render();
 };
 
+function renderMobileNavBadges(){
+  const readyMap = {
+    ascend: canAscend(state),
+    points: canRebirth(),
+    medals: (state.medalTickets || 0) >= 1
+  };
+  panelButtons.forEach(btn => {
+    const isReady = Boolean(readyMap[btn.dataset.panel]);
+    btn.classList.toggle('is-ready', isReady);
+  });
+}
+
 function render(){
   renderRoadmap();
   renderAscension();
@@ -1102,6 +1151,7 @@ function render(){
   renderHistory();
   renderMilestones();
   renderMedals();
+  renderMobileNavBadges();
   $('funds').textContent=moneyLog(state.fundsLog);
   $('payout').textContent=moneyLog(payoutLog()+Math.log10(combinedFundsMul()));
   $('points').textContent=amount(points())+' pt';

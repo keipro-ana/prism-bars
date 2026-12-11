@@ -35,15 +35,6 @@
   </div>
 </div>
 </section>
-<nav class="mobile-nav" aria-label="ゲーム画面">
-<button type="button" data-panel="bars" aria-pressed="true">バー強化</button>
-<button type="button" data-panel="ascend" aria-pressed="false">昇華</button>
-<button type="button" data-panel="points" aria-pressed="false">転生</button>
-<button type="button" data-panel="auto" aria-pressed="false">自動</button>
-<button type="button" data-panel="medals" aria-pressed="false">メダル</button>
-<button type="button" data-panel="history" aria-pressed="false">履歴</button>
-<button type="button" data-panel="titles" aria-pressed="false">称号</button>
-</nav>
 <div class="layout">
   <section class="card bars-card" aria-label="バーの強化">
     <div class="between"><h2>バー強化</h2><div class="buy-controls" role="group" aria-label="購入単位">
@@ -82,10 +73,10 @@
       <p class="label" id="auto-summary">転生を重ねることで、バー強化・昇格・ポイント配分・転生が段階的に自動化され、転生獲得ポイントにボーナスが乗ります。</p>
       <div id="auto-list"></div>
     </section>
-    <section class="card history-card" aria-label="資金到達タイム履歴">
-      <div class="between"><h2>桁到達タイム履歴</h2><strong id="run-elapsed">現在周回 0.0秒</strong></div>
-      <p class="label">転生（または開始）から e+10, e+20… に到達するまでの所要時間を各桁直近10回分記録します。</p>
-      <div class="history-controls" id="history-tabs" role="group" aria-label="表示する桁"></div>
+    <section class="card history-card" aria-label="マイルストーン到達タイム履歴">
+      <div class="between"><h2>到達タイム履歴</h2><strong id="run-elapsed">現在周回 0.0秒</strong></div>
+      <p class="label">転生（または開始）から各段階に到達するまでの所要時間を、段階ごとに直近10回分記録します。</p>
+      <div class="history-controls" id="history-tabs" role="group" aria-label="表示する段階"></div>
       <div class="history-meta">
         <span>自己ベスト：<strong id="history-best">--</strong></span>
         <span>平均：<strong id="history-avg">--</strong></span>
@@ -118,6 +109,15 @@
     </section>
   </div>
 </div>
+<nav class="mobile-nav" aria-label="ゲーム画面">
+<button type="button" data-panel="bars" aria-pressed="true">バー強化</button>
+<button type="button" data-panel="ascend" aria-pressed="false">昇華</button>
+<button type="button" data-panel="points" aria-pressed="false">転生</button>
+<button type="button" data-panel="auto" aria-pressed="false">自動</button>
+<button type="button" data-panel="medals" aria-pressed="false">メダル</button>
+<button type="button" data-panel="history" aria-pressed="false">履歴</button>
+<button type="button" data-panel="titles" aria-pressed="false">称号</button>
+</nav>
 <details><summary>遊び方</summary><p>最初は赤バーだけが進みます。ひとつ前の色をレベル5にすると次のバーが解放され、解放済みのバーは同時に進みます。バーが満タンになった瞬間、現在の10色の倍率を掛け合わせた資金を獲得し、そのあと満タンになった色だけ倍率が上がります。初期の上昇量は+0.01です。強化で周期が6%短くなり（Lv.60で約0.024倍）、強化費用は毎回48%上がります。初回費用は色が進むごとに8倍になり、昇格1回につきそのバーの強化費用は同じLv.で100兆倍になります。Lv.60になると同じボタンで昇格できます。昇格は無料で、通常レベルが0に戻り、直前の周期は45倍（強化前より約1.1倍程度にとどまり）、満タン時の倍率加算は初期設定で2倍になります。虹ポイントで、この2倍を2.5倍、3倍と引き上げられます。画面を開いてプレイしている間、5分ごとに東方キャラクターモチーフの「虹メダル」抽選権が1回分チャージされます（最大10回ストック・虹ポイント不要）。重複獲得した枚数に応じて永続効果が積み上がります。周期が0.1秒以下のバーは、表示上は常に満タンです。超高速になったバーの資金はまとめて概算します。×10と×100は指定レベル分をまとめて購入します。レベル上限が近い場合は、上限までの分だけを購入対象にします。×MAXは現在の資金で買える最大数です。一括では赤から虹まで、購入できるバーを順に強化します。虹バーを解放すると転生できます。転生ボタンを押した時点の資金から、1＋⌊log10(資金＋1)÷5⌋ ポイントを獲得します。転生すると資金・バーのレベル・昇格・倍率は初期状態に戻り、虹ポイント・虹ポイント強化・自動調律の解放状態・虹メダル・称号と永続ボーナスは引き継がれます。進行は自動保存され、再開時に最大1時間分進みます。また、「３．自動調律の覚醒」は①の全10色2回昇格から段階的に解放され、自動バー強化・自動昇格・自動ポイント割り振り・自動転生の全4段階が利用でき、転生時の獲得ポイントにボーナスが加算されます。</p></details>
 </main>
 <div id="toast-area" aria-live="polite"></div>
