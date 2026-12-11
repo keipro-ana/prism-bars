@@ -262,7 +262,7 @@ const ascensionUpgrades = [
   {
     id: 'expResonance',
     name: '① 指数共鳴（ディメンション増幅）',
-    desc: '10色倍率の合計指数そのものを累乗強化し、e+120の壁を突破します。',
+    desc: '10色倍率の合計指数そのものを累乗強化し、桁の壁を突破します。',
     maxLv: 25,
     baseCost: 2,
     costMul: 1.75,
@@ -271,7 +271,7 @@ const ascensionUpgrades = [
   {
     id: 'rankCompress',
     name: '② 昇格コスト圧縮',
-    desc: '昇格1回ごとの費用上昇（初期 10^14倍）を大幅に緩和し、昇格9以上へ到達可能にします。',
+    desc: '昇格1回ごとの費用上昇（初期 10^14倍）を大幅に緩和し、さらなる昇格へ到達可能にします。',
     maxLv: 18,
     baseCost: 3,
     costMul: 1.85,
@@ -318,7 +318,7 @@ function ascensionShardReward(s=state){
   if(!Number.isFinite(s.fundsLog) || s.fundsLog < ascensionUnlockLog) return 0;
   const over = s.fundsLog - ascensionUnlockLog;
   const mul = milestoneBonuses(s).shardMul * medalBonuses(s).shardMul;
-  return Math.max(1, Math.floor(((1 + over / 18) ** 1.35) * mul));
+  return Math.max(1, Math.floor(((1 + over / 35) ** 1.15) * mul));
 }
 function ascBonuses(s=state){
   const u = (s && s.ascUpgrades) || {};
@@ -1417,9 +1417,9 @@ function render(){
   $('rebirth').textContent=canRebirth()?'転生で +'+rebirthReward()+' pt':'転生（虹バー解放で有効）';
   const gQ=pointQuote('growth'), sQ=pointQuote('speed'), rQ=pointQuote('rank');
   const pointCost=(q,capped)=>capped?'上限到達':q.count?'+'+amount(q.count)+' 段階 / '+amount(q.cost)+' pt':'購入できるポイントなし';
-  $('growth-effect').textContent=pointCost(gQ,false)+' · 現在は満タン1回につき +'+money((1+state.growthLevel)*combinedIncMul()/100);
-  $('speed-effect').textContent=pointCost(sQ,state.speedLevel>=getSpeedCap())+' · 現在の周期補正 ×'+(.95**state.speedLevel).toFixed(3);
-  $('rank-effect').textContent=pointCost(rQ,state.rankBoostLevel>=getRankBoostCap())+' · 昇格1回あたり ×'+rankMultiplier().toFixed(2);
+  $('growth-effect').textContent='Lv. '+state.growthLevel+' / ∞ · '+pointCost(gQ,false)+' · 現在は満タン1回につき +'+money((1+state.growthLevel)*combinedIncMul()/100);
+  $('speed-effect').textContent='Lv. '+state.speedLevel+' / '+getSpeedCap()+' · '+pointCost(sQ,state.speedLevel>=getSpeedCap())+' · 現在の周期補正 ×'+(.95**state.speedLevel).toFixed(3);
+  $('rank-effect').textContent='Lv. '+state.rankBoostLevel+' / '+getRankBoostCap()+' · '+pointCost(rQ,state.rankBoostLevel>=getRankBoostCap())+' · 昇格1回あたり ×'+rankMultiplier().toFixed(2);
   $('point-growth').disabled=!gQ.count||points()<gQ.cost;
   $('point-speed').disabled=!sQ.count||points()<sQ.cost;
   $('point-rank').disabled=!rQ.count||points()<rQ.cost;
