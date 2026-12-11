@@ -1004,7 +1004,7 @@ body[data-evo="8"] .hero::before {
   gap: 8px;
 }
 .trial-banner[hidden] {
-  display: none;
+  display: none !important;
 }
 .trial-banner-main {
   display: flex;
