@@ -1254,8 +1254,10 @@ function renderTrialSection(unlocked, shards){
     sparkEl.textContent = '輝き ' + tb.spark + ' · 周期 ×' + tb.speedMul.toFixed(3);
   }
   if(banner){
-    banner.hidden = !activeTrial;
-    if(activeTrial){
+    const isRunning = Boolean(activeTrial);
+    banner.hidden = !isRunning;
+    banner.style.display = isRunning ? '' : 'none';
+    if(isRunning){
       $('trial-active-name').textContent = activeTrial.name;
       $('trial-active-timer').textContent = '残り ' + activeTrial.remaining.toFixed(1) + '秒';
       $('trial-active-goal').textContent = '目標 e+' + activeTrial.targetLog + ' / 現在 ' + moneyLog(state.fundsLog);
