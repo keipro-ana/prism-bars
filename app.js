@@ -355,7 +355,9 @@ function defaultAutoSettings(){
     autoAscend: false,
     ascendTargetShards: 10,
     autoAscSpend: false,
-    ascSpendStrategy: 'balanced'
+    ascSpendStrategy: 'balanced',
+    autoRebirthDelayMs: 0,
+    autoAscendDelayMs: 0
   };
 }
 function autoUnlockedCount(s){
@@ -387,6 +389,7 @@ function fresh(){
     rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},autoAscSpendUnlocked:false,
     unlockedMilestones:[],unlockedAutoStages:[],stageHistory:defaultStageHistory(),stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:0,medalChargeSec:0,medalCounts:{},autoSettings:defaultAutoSettings(),
+    autoDelayTimers:{rebirthReadyMs:0,ascendReadyMs:0},
     bars:defs.map(([, ,period],i)=>({level:0,rank:0,cycles:0,bonusSteps:0,due:i===0?period/gameSpeed:null}))
   };
 }
@@ -503,7 +506,14 @@ function load(){
         autoAscend: Boolean(rawAuto.autoAscend),
         ascendTargetShards: Number.isSafeInteger(rawAuto.ascendTargetShards)&&rawAuto.ascendTargetShards>=1 ? rawAuto.ascendTargetShards : 10,
         autoAscSpend: Boolean(rawAuto.autoAscSpend),
-        ascSpendStrategy: ['balanced','exp','rank','cap','point','chrono'].includes(rawAuto.ascSpendStrategy) ? rawAuto.ascSpendStrategy : 'balanced'
+        ascSpendStrategy: ['balanced','exp','rank','cap','point','chrono'].includes(rawAuto.ascSpendStrategy) ? rawAuto.ascSpendStrategy : 'balanced',
+        autoRebirthDelayMs: Number.isFinite(Number(rawAuto.autoRebirthDelayMs)) && Number(rawAuto.autoRebirthDelayMs) >= 0 ? Math.floor(Number(rawAuto.autoRebirthDelayMs)) : 0,
+        autoAscendDelayMs: Number.isFinite(Number(rawAuto.autoAscendDelayMs)) && Number(rawAuto.autoAscendDelayMs) >= 0 ? Math.floor(Number(rawAuto.autoAscendDelayMs)) : 0
+      };
+      const rawTimers = (data.autoDelayTimers && typeof data.autoDelayTimers === 'object') ? data.autoDelayTimers : {};
+      data.autoDelayTimers = {
+        rebirthReadyMs: Number.isFinite(Number(rawTimers.rebirthReadyMs)) && Number(rawTimers.rebirthReadyMs) >= 0 ? Number(rawTimers.rebirthReadyMs) : 0,
+        ascendReadyMs: Number.isFinite(Number(rawTimers.ascendReadyMs)) && Number(rawTimers.ascendReadyMs) >= 0 ? Number(rawTimers.ascendReadyMs) : 0
       };
       const curSpeedCap = speedCap + ascBonuses(data).extraSpeedCap;
       const curRankCap = rankBoostCap + ascBonuses(data).extraRankCap;
@@ -825,7 +835,7 @@ function sync(){
       return;
     }
   }
-  runAutomation();
+  runAutomation(dt * 1000);
   wallTime=now;
 }
 function upgrade(i){
@@ -922,9 +932,16 @@ function spendSinglePointByStrategy(strategy){
   }
   return false;
 }
-function runAutomation(){
+function getAutoTimers(){
+  if(!state.autoDelayTimers || typeof state.autoDelayTimers !== 'object'){
+    state.autoDelayTimers = { rebirthReadyMs: 0, ascendReadyMs: 0 };
+  }
+  return state.autoDelayTimers;
+}
+function runAutomation(dtMs=0){
   if(activeTrial && activeTrial.disableAuto) return;
   const cfg = state.autoSettings || defaultAutoSettings();
+  const timers = getAutoTimers();
   // ② 自動昇格
   if(autoStages[1].checkUnlock(state) && cfg.autoPromote){
     for(let i=0;i<defs.length;i++){
@@ -958,25 +975,39 @@ function runAutomation(){
       guard++;
     }
   }
-  // ④ 自動転生
-  if(autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth()){
-    const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
-    if(rebirthReward() >= targetPts){
+  // ④ 自動転生（条件達成後に指定ms待機）
+  const canAutoRebirth = autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth();
+  const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
+  const rebirthMet = canAutoRebirth && rebirthReward() >= targetPts;
+  if(rebirthMet){
+    timers.rebirthReadyMs = (timers.rebirthReadyMs || 0) + Math.max(0, dtMs);
+    const delayMs = Math.max(0, Number(cfg.autoRebirthDelayMs) || 0);
+    if(timers.rebirthReadyMs >= delayMs){
+      timers.rebirthReadyMs = 0;
       const got = rebirth();
       if(got > 0){
         $('bulk-result').textContent = '自動転生で虹ポイントを ' + got + ' pt 獲得しました。';
       }
     }
+  } else {
+    timers.rebirthReadyMs = 0;
   }
-  // ⑤ 自動昇華（クロノ・オーバードライブ Lv.3以上）
-  if(ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state)){
-    const targetShards = Math.max(1, cfg.ascendTargetShards || 10);
-    if(ascensionShardReward(state) >= targetShards){
+  // ⑤ 自動昇華（クロノ・オーバードライブ Lv.3以上／条件達成後に指定ms待機）
+  const canAutoAscend = ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state);
+  const targetShards = Math.max(1, Number(cfg.ascendTargetShards) || 10);
+  const ascendMet = canAutoAscend && ascensionShardReward(state) >= targetShards;
+  if(ascendMet){
+    timers.ascendReadyMs = (timers.ascendReadyMs || 0) + Math.max(0, dtMs);
+    const delayMs = Math.max(0, Number(cfg.autoAscendDelayMs) || 0);
+    if(timers.ascendReadyMs >= delayMs){
+      timers.ascendReadyMs = 0;
       const gotShards = performAscension();
       if(gotShards > 0){
         $('bulk-result').textContent = '自動昇華で昇華結晶を ' + gotShards + ' 個獲得しました！';
       }
     }
+  } else {
+    timers.ascendReadyMs = 0;
   }
   // ⑥ 昇華結晶の自動割り振り（資金 e+1000 到達で解放）
   if(isAutoAscSpendUnlocked(state) && cfg.autoAscSpend){
@@ -1122,12 +1153,14 @@ function renderAutomation(){
 
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
   const targetShards = Math.max(1, Number(cfg.ascendTargetShards) || 10);
+  const rebirthDelayMs = Math.max(0, Number(cfg.autoRebirthDelayMs) || 0);
+  const ascendDelayMs = Math.max(0, Number(cfg.autoAscendDelayMs) || 0);
   const autoAscUnlocked = ascBonuses(state).autoAscendUnlocked;
   const autoAscSpendUnlocked = isAutoAscSpendUnlocked(state);
   const sig = JSON.stringify([
     autoStages.map(st => st.checkUnlock(state)),
-    cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts,
-    autoAscUnlocked, cfg.autoAscend, targetShards,
+    cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts, rebirthDelayMs,
+    autoAscUnlocked, cfg.autoAscend, targetShards, ascendDelayMs,
     autoAscSpendUnlocked, cfg.autoAscSpend, cfg.ascSpendStrategy
   ]);
   if(sig === lastAutoSig) return;
@@ -1157,7 +1190,8 @@ function renderAutomation(){
     } else if(st.id === 'autoRebirth'){
       const on = Boolean(cfg.autoRebirth);
       controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoRebirth" aria-pressed="' + on + '">' + (on ? '自動転生 ON' : '自動転生 OFF') + '</button>' +
-                    '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="rebirthTargetPoints" min="1" step="1" value="' + targetPts + '" aria-label="自動転生の目標ポイント"> pt以上で転生</label>';
+                    '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="rebirthTargetPoints" min="1" step="1" value="' + targetPts + '" aria-label="自動転生の目標ポイント"> pt以上で</label>' +
+                    '<label class="auto-target-wrap"><input type="number" class="auto-num-input" data-auto-num="autoRebirthDelayMs" min="0" step="50" value="' + rebirthDelayMs + '" aria-label="自動転生の待機ミリ秒"> ms待機して転生</label>';
     }
     return '<div class="auto-item' + (unlocked ? ' unlocked' : '') + '">' +
       '<div class="auto-top"><span class="auto-name">' + st.name + '</span><span class="bonus-chip">転生 +' + st.rebirthPct + '%</span></div>' +
@@ -1169,7 +1203,8 @@ function renderAutomation(){
   const ascOn = Boolean(cfg.autoAscend);
   const ascControlHtml = autoAscUnlocked
     ? '<button type="button" class="auto-toggle" data-auto-key="autoAscend" aria-pressed="' + ascOn + '">' + (ascOn ? '自動昇華 ON' : '自動昇華 OFF') + '</button>' +
-      '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="ascendTargetShards" min="1" step="1" value="' + targetShards + '" aria-label="自動昇華の目標結晶"> 結晶以上で昇華</label>'
+      '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="ascendTargetShards" min="1" step="1" value="' + targetShards + '" aria-label="自動昇華の目標結晶"> 結晶以上で</label>' +
+      '<label class="auto-target-wrap"><input type="number" class="auto-num-input" data-auto-num="autoAscendDelayMs" min="0" step="50" value="' + ascendDelayMs + '" aria-label="自動昇華の待機ミリ秒"> ms待機して昇華</label>'
     : '<span class="auto-lock-tag">解放条件：昇華強化「⑤ クロノ・オーバードライブ」Lv.3</span>';
 
   const ascCardHtml = '<div class="auto-item' + (autoAscUnlocked ? ' unlocked' : '') + '">' +
@@ -1221,9 +1256,14 @@ $('auto-list').addEventListener('change', e => {
   const inp = e.target.closest('[data-auto-num]');
   if(inp){
     const k = inp.dataset.autoNum;
-    const val = Math.max(1, Math.floor(Number(inp.value) || 1));
+    const isDelay = k === 'autoRebirthDelayMs' || k === 'autoAscendDelayMs';
+    const minVal = isDelay ? 0 : 1;
+    const rawNum = Number(inp.value);
+    const val = Math.max(minVal, Math.floor(Number.isFinite(rawNum) ? rawNum : minVal));
     inp.value = String(val);
     state.autoSettings[k] = val;
+    if(k === 'autoRebirthDelayMs') getAutoTimers().rebirthReadyMs = 0;
+    if(k === 'autoAscendDelayMs') getAutoTimers().ascendReadyMs = 0;
     save();
     render();
   }
