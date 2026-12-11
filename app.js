@@ -12,8 +12,17 @@ const maxLevel=60;
 const levelSpeedFactor=0.94;
 const levelCostGrowth=1.48;
 const promotionPeriodMultiplier=45;
-const rankPeriod=levelSpeedFactor**maxLevel*promotionPeriodMultiplier;
-const maxRank=Math.floor(Math.log(1e275)/Math.log(rankPeriod));
+const minPromotionPeriodMultiplier=35;
+function getPromoMultiplier(s=state){
+  const lv=(s&&s.ascUpgrades&&s.ascUpgrades.promoRelax)||0;
+  return Math.max(minPromotionPeriodMultiplier,promotionPeriodMultiplier-lv);
+}
+function getRankPeriod(s=state){
+  return (levelSpeedFactor**maxLevel)*getPromoMultiplier(s);
+}
+function getMaxRank(s=state){
+  return Math.floor(Math.log(1e275)/Math.log(getRankPeriod(s)));
+}
 const valueLimit=1e290;
 const rankCostExponent=14;
 const zeroLog=-Infinity;
@@ -117,7 +126,7 @@ const prismTrials = [
 ];
 const trialRankOrder = { '未挑戦': 0, 'C': 1, 'B': 2, 'A': 3, 'S': 4 };
 let trialSnapshot = null;
-let activeTrial = null; // { id, remaining, duration, targetLog, sparkReward }
+let activeTrial = null;
 
 function defaultTrialProgress(){
   return {
@@ -304,6 +313,15 @@ const ascensionUpgrades = [
     baseCost: 5,
     costMul: 2.0,
     effectText: lv => '基本周期 ×' + (0.75 ** lv).toFixed(3) + (lv >= 3 ? ' · 自動昇華解放済' : ' · Lv.3で自動昇華')
+  },
+  {
+    id: 'promoRelax',
+    name: '⑥ 昇格周期緩和',
+    desc: '昇格時の周期倍率（初期 45倍）を1ごとに引き下げ、昇格時の跳ね上がりと周回速度低下を抑えます（下限 35倍）。',
+    maxLv: 10,
+    baseCost: 8,
+    costMul: 1.75,
+    effectText: lv => '昇格周期倍率 ×' + Math.max(minPromotionPeriodMultiplier, promotionPeriodMultiplier - lv) + (lv >= 10 ? '（下限到達）' : '')
   }
 ];
 function ascUpgradeCost(up, lv){
@@ -328,6 +346,7 @@ function ascBonuses(s=state){
   const lvCap = u.capBreaker || 0;
   const lvPt = u.pointAmp || 0;
   const lvChr = u.chronoCore || 0;
+  const lvPromo = u.promoRelax || 0;
   return {
     expMul: 1 + lvExp * 0.05,
     rankCostExp: Math.max(5.0, 14 - lvComp * 0.5),
@@ -336,7 +355,8 @@ function ascBonuses(s=state){
     growthMul: 1 + lvCap * 0.6,
     pointMul: 1.75 ** lvPt,
     speedMul: 0.75 ** lvChr,
-    autoAscendUnlocked: lvChr >= 3
+    autoAscendUnlocked: lvChr >= 3,
+    promoMul: Math.max(minPromotionPeriodMultiplier, promotionPeriodMultiplier - lvPromo)
   };
 }
 function isAutoStageUnlocked(s, id){
@@ -373,13 +393,14 @@ function autoRebirthMultiplier(s){
 
 const stageMilestones = [
   { id: 'all_bars', label: '１．全10色解放', emptyText: '全10色のバー解放' },
-  { id: 'funds_1e100', label: '２．e+100到達', emptyText: '資金 e+100 到達' }
+  { id: 'funds_1e100', label: '２．e+100到達', emptyText: '資金 e+100 到達' },
+  { id: 'funds_1e2000', label: '３．e+2000到達', emptyText: '資金 e+2000 到達' }
 ];
 function defaultStageHistory(){
-  return { all_bars: [], funds_1e100: [] };
+  return { all_bars: [], funds_1e100: [], funds_1e2000: [] };
 }
 function defaultStageReachedFlags(){
-  return { all_bars: false, funds_1e100: false };
+  return { all_bars: false, funds_1e100: false, funds_1e2000: false };
 }
 
 function fresh(){
@@ -403,8 +424,8 @@ function totalRanks(bars){
 function unlockedBarCount(bars){
   return bars.filter((_,i)=>bars[i].due!==null).length;
 }
-function barPeriod(i,level,speedLevel,rank,extraSpeedMul=1){
-  return (defs[i][2]*(levelSpeedFactor**level)*(.95**speedLevel)*(rankPeriod**rank)*extraSpeedMul)/gameSpeed;
+function barPeriod(i,level,speedLevel,rank,extraSpeedMul=1,s=state){
+  return (defs[i][2]*(levelSpeedFactor**level)*(.95**speedLevel)*(getRankPeriod(s)**rank)*extraSpeedMul)/gameSpeed;
 }
 function upgradeCostRange(currentLv,count,scaleStep){
   let total=0;
@@ -455,10 +476,12 @@ function parseSaveData(rawInput){
       data.stageHistory = cleanStageHist;
       const allOpenNow = Array.isArray(data.bars) && data.bars.at(-1)?.due !== null;
       const e100Now = Number.isFinite(data.fundsLog) && data.fundsLog >= 100;
+      const e2000Now = Number.isFinite(data.fundsLog) && data.fundsLog >= 2000;
       const rawFlags = (data.stageReachedFlags && typeof data.stageReachedFlags === 'object') ? data.stageReachedFlags : {};
       data.stageReachedFlags = {
         all_bars: Boolean(rawFlags.all_bars) || allOpenNow,
-        funds_1e100: Boolean(rawFlags.funds_1e100) || e100Now
+        funds_1e100: Boolean(rawFlags.funds_1e100) || e100Now,
+        funds_1e2000: Boolean(rawFlags.funds_1e2000) || e2000Now
       };
       delete data.medalSpentPoints;
       data.medalTickets = Number.isInteger(data.medalTickets)&&data.medalTickets>=0
@@ -506,7 +529,7 @@ function parseSaveData(rawInput){
         autoAscend: Boolean(rawAuto.autoAscend),
         ascendTargetShards: Number.isSafeInteger(rawAuto.ascendTargetShards)&&rawAuto.ascendTargetShards>=1 ? rawAuto.ascendTargetShards : 10,
         autoAscSpend: Boolean(rawAuto.autoAscSpend),
-        ascSpendStrategy: ['balanced','exp','rank','cap','point','chrono'].includes(rawAuto.ascSpendStrategy) ? rawAuto.ascSpendStrategy : 'balanced',
+        ascSpendStrategy: ['balanced','exp','rank','cap','point','chrono','promo'].includes(rawAuto.ascSpendStrategy) ? rawAuto.ascSpendStrategy : 'balanced',
         autoRebirthDelayMs: Number.isFinite(Number(rawAuto.autoRebirthDelayMs)) && Number(rawAuto.autoRebirthDelayMs) >= 0 ? Math.floor(Number(rawAuto.autoRebirthDelayMs)) : 0,
         autoAscendDelayMs: Number.isFinite(Number(rawAuto.autoAscendDelayMs)) && Number(rawAuto.autoAscendDelayMs) >= 0 ? Math.floor(Number(rawAuto.autoAscendDelayMs)) : 0
       };
@@ -517,16 +540,17 @@ function parseSaveData(rawInput){
       };
       const curSpeedCap = speedCap + ascBonuses(data).extraSpeedCap;
       const curRankCap = rankBoostCap + ascBonuses(data).extraRankCap;
+      const dataMaxRank = getMaxRank(data);
       if(!Number.isSafeInteger(data.totalPoints)||data.totalPoints<0) return fresh();
       if(![data.growthLevel,data.speedLevel,data.rankBoostLevel].every(n=>Number.isSafeInteger(n)&&n>=0) ||
          data.speedLevel>curSpeedCap||data.rankBoostLevel>curRankCap) return fresh();
       const spent=upgradeCostRange(0,data.growthLevel,5)+upgradeCostRange(0,data.speedLevel,3)+upgradeCostRange(0,data.rankBoostLevel,3);
       if(spent>data.totalPoints) return fresh();
       data.bars.forEach((bar,i)=>{
-        bar.rank=Number.isInteger(bar.rank)&&bar.rank>=0&&bar.rank<=maxRank?bar.rank:0;
+        bar.rank=Number.isInteger(bar.rank)&&bar.rank>=0&&bar.rank<=dataMaxRank?bar.rank:0;
         bar.bonusSteps=Number.isFinite(bar.bonusSteps)&&bar.bonusSteps>=0?bar.bonusSteps:0;
         if(!isUnlocked(data.bars,i)) bar.due=null;
-        else if(bar.due===null) bar.due=data.time+barPeriod(i,bar.level,data.speedLevel,bar.rank);
+        else if(bar.due===null) bar.due=data.time+barPeriod(i,bar.level,data.speedLevel,bar.rank,1,data);
       });
       for(const m of milestones){
         if(!data.unlockedMilestones.includes(m.id)&&checkMilestoneCondition(m.id,data)){
@@ -567,10 +591,10 @@ const combinedIncMul=()=>milestoneBonuses(state).incMul*medalBonuses(state).incM
 const combinedFundsMul=()=>medalBonuses(state).fundsMul;
 const getSpeedCap=()=>speedCap+ascBonuses(state).extraSpeedCap;
 const getRankBoostCap=()=>rankBoostCap+ascBonuses(state).extraRankCap;
-const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul());
+const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul(),state);
 const rankMultiplier=()=>(2+state.rankBoostLevel*0.5+medalBonuses(state).rankBonus)*(getActiveTrialDef()?.rankBoostMul||1);
 const increment=bar=>Math.min(valueLimit,(1+state.growthLevel)*combinedIncMul()*(rankMultiplier()**bar.rank));
-const canPromote=bar=>bar.due!==null&&bar.level===maxLevel&&bar.rank<maxRank;
+const canPromote=bar=>bar.due!==null&&bar.level===maxLevel&&bar.rank<getMaxRank(state);
 const spentPoints=()=>upgradeCostRange(0,state.growthLevel,5)+upgradeCostRange(0,state.speedLevel,3)+upgradeCostRange(0,state.rankBoostLevel,3);
 const points=()=>state.totalPoints-spentPoints();
 const canRebirth=()=>state.bars.at(-1).due!==null;
@@ -676,6 +700,11 @@ function buyAscUpgrade(id){
     state.bars.forEach(bar=>{
       if(bar.due!==null) bar.due=state.time+(bar.due-state.time)*0.75;
     });
+  } else if(id==='promoRelax'){
+    const ratio=(getRankPeriod(state)/getRankPeriod({ascUpgrades:{...(state.ascUpgrades||{}),promoRelax:cur}}));
+    state.bars.forEach(bar=>{
+      if(bar.due!==null && bar.rank>0) bar.due=state.time+(bar.due-state.time)*(ratio**bar.rank);
+    });
   }
   return true;
 }
@@ -742,7 +771,8 @@ function recordStageMilestones(atRunTime){
   }
   const conditions = {
     all_bars: canRebirth(),
-    funds_1e100: Number.isFinite(state.fundsLog) && state.fundsLog >= 100
+    funds_1e100: Number.isFinite(state.fundsLog) && state.fundsLog >= 100,
+    funds_1e2000: Number.isFinite(state.fundsLog) && state.fundsLog >= 2000
   };
   for(const sm of stageMilestones){
     if(conditions[sm.id] && !state.stageReachedFlags[sm.id]){
@@ -825,7 +855,6 @@ function advance(seconds, countCharge=true){
 function sync(){
   const now=Date.now();
   const dt=Math.min(maxOffline,Math.max(0,(now-wallTime)/1000));
-  // ブラウザがバックグラウンド等で大きく飛んだ時間(5秒超)はチャージ対象外にし、オンラインプレイ中のみカウント
   const activeDt=dt<=5?dt:0;
   advance(dt,false);
   if(activeDt>0) tickMedalCharge(activeDt,true);
@@ -844,7 +873,7 @@ function sync(){
 function upgrade(i){
   const bar=state.bars[i], {count,costLog}=quote(i);
   if(canPromote(bar)){
-    bar.due=state.time+(bar.due-state.time)*promotionPeriodMultiplier;
+    bar.due=state.time+(bar.due-state.time)*ascBonuses(state).promoMul;
     bar.rank++;
     bar.level=0;
     evaluateMilestones(true);
@@ -895,7 +924,6 @@ function buyAll(){
 }
 function spendSinglePointByStrategy(strategy){
   if(points()<=0) return false;
-  const canG = true;
   const canS = state.speedLevel < getSpeedCap();
   const canR = state.rankBoostLevel < getRankBoostCap();
   const costG = 1 + Math.floor(state.growthLevel / 5);
@@ -904,7 +932,7 @@ function spendSinglePointByStrategy(strategy){
   const order = strategy==='speed' ? ['speed','growth','rank']
               : strategy==='growth' ? ['growth','speed','rank']
               : strategy==='rank' ? ['rank','speed','growth']
-              : ['speed','growth','rank']; // balanced picks cheapest available
+              : ['speed','growth','rank'];
   if(strategy==='balanced'){
     const candidates = [
       {kind:'speed', cost:costS},
@@ -945,16 +973,14 @@ function runAutomation(dtMs=0){
   if(activeTrial && activeTrial.disableAuto) return;
   const cfg = state.autoSettings || defaultAutoSettings();
   const timers = getAutoTimers();
-  // ② 自動昇格
   if(autoStages[1].checkUnlock(state) && cfg.autoPromote){
     for(let i=0;i<defs.length;i++){
       if(canPromote(state.bars[i])) applyBarPurchase(i);
     }
   }
-  // ① 自動バー強化
   if(autoStages[0].checkUnlock(state) && cfg.autoBar){
     for(let i=0;i<defs.length;i++){
-      if(canPromote(state.bars[i])) continue; // 昇格は②が担当
+      if(canPromote(state.bars[i])) continue;
       const {count,costLog}=smartQuoteMax(i);
       if(count>0 && state.fundsLog>=costLog){
         const remaining=(state.bars[i].due-state.time)/period(i);
@@ -970,7 +996,6 @@ function runAutomation(dtMs=0){
       }
     }
   }
-  // ③ 自動ポイント割り振り
   if(autoStages[2].checkUnlock(state) && cfg.autoPoints){
     let guard=0;
     while(points()>0 && guard<50){
@@ -978,7 +1003,6 @@ function runAutomation(dtMs=0){
       guard++;
     }
   }
-  // ④ 自動転生（条件達成後に指定ms待機）
   const canAutoRebirth = autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth();
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
   const rebirthMet = canAutoRebirth && rebirthReward() >= targetPts;
@@ -995,7 +1019,6 @@ function runAutomation(dtMs=0){
   } else {
     timers.rebirthReadyMs = 0;
   }
-  // ⑤ 自動昇華（クロノ・オーバードライブ Lv.3以上／条件達成後に指定ms待機）
   const canAutoAscend = ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state);
   const targetShards = Math.max(1, Number(cfg.ascendTargetShards) || 10);
   const ascendMet = canAutoAscend && ascensionShardReward(state) >= targetShards;
@@ -1012,7 +1035,6 @@ function runAutomation(dtMs=0){
   } else {
     timers.ascendReadyMs = 0;
   }
-  // ⑥ 昇華結晶の自動割り振り（資金 e+1000 到達で解放）
   if(isAutoAscSpendUnlocked(state) && cfg.autoAscSpend){
     let spentAny = false;
     let guard = 0;
@@ -1223,7 +1245,8 @@ function renderAutomation(){
     ['rank', '②昇格圧縮優先'],
     ['cap', '③限界突破優先'],
     ['point', '④増幅炉優先'],
-    ['chrono', '⑤クロノ優先']
+    ['chrono', '⑤クロノ優先'],
+    ['promo', '⑥昇格緩和優先']
   ].map(([val, lbl]) => '<option value="' + val + '"' + (cfg.ascSpendStrategy===val?' selected':'') + '>' + lbl + '</option>').join('');
   const ascSpendControlHtml = autoAscSpendUnlocked
     ? '<button type="button" class="auto-toggle" data-auto-key="autoAscSpend" aria-pressed="' + ascSpendOn + '">' + (ascSpendOn ? '自動割り振り ON' : '自動割り振り OFF') + '</button>' +
@@ -1391,11 +1414,10 @@ function renderAscension(){
   const canAsc = canAscend(state);
   const reward = ascensionShardReward(state);
   const ab = ascBonuses(state);
-  const cfg = state.autoSettings || defaultAutoSettings();
 
   $('asc-shards').textContent = amount(shards) + ' 結晶' + (count > 0 ? ' (昇華 ' + count + '回)' : '');
   $('asc-info').textContent = unlocked
-    ? '資金 e+100 以上で昇華可能。現在の指数共鳴：×' + ab.expMul.toFixed(2) + ' ／ 昇格費用指数：10^' + ab.rankCostExp.toFixed(1)
+    ? '資金 e+100 以上で昇華可能（次段階目標 e+2000）。指数共鳴：×' + ab.expMul.toFixed(2) + ' ／ 昇格費用指数：10^' + ab.rankCostExp.toFixed(1) + ' ／ 昇格周期倍率：×' + ab.promoMul
     : '資金 e+100 到達で解放。昇華すると資金・バー・虹ポイントをリセットし、上位資源「昇華結晶」を獲得して指数共鳴や上限突破を研究できます。';
 
   const btn = $('ascend-btn');
@@ -1482,12 +1504,13 @@ function spendSingleShardByStrategy(strategy){
   if(shards <= 0) return false;
   if(!state.ascUpgrades) state.ascUpgrades = {};
   const orderMap = {
-    balanced: ['expResonance', 'pointAmp', 'capBreaker', 'rankCompress', 'chronoCore'],
-    exp: ['expResonance', 'capBreaker', 'pointAmp', 'rankCompress', 'chronoCore'],
-    rank: ['rankCompress', 'expResonance', 'capBreaker', 'pointAmp', 'chronoCore'],
-    cap: ['capBreaker', 'expResonance', 'pointAmp', 'rankCompress', 'chronoCore'],
-    point: ['pointAmp', 'expResonance', 'capBreaker', 'rankCompress', 'chronoCore'],
-    chrono: ['chronoCore', 'expResonance', 'pointAmp', 'capBreaker', 'rankCompress']
+    balanced: ['expResonance', 'pointAmp', 'capBreaker', 'rankCompress', 'chronoCore', 'promoRelax'],
+    exp: ['expResonance', 'capBreaker', 'pointAmp', 'rankCompress', 'chronoCore', 'promoRelax'],
+    rank: ['rankCompress', 'promoRelax', 'expResonance', 'capBreaker', 'pointAmp', 'chronoCore'],
+    cap: ['capBreaker', 'expResonance', 'pointAmp', 'rankCompress', 'chronoCore', 'promoRelax'],
+    point: ['pointAmp', 'expResonance', 'capBreaker', 'rankCompress', 'chronoCore', 'promoRelax'],
+    chrono: ['chronoCore', 'promoRelax', 'expResonance', 'pointAmp', 'capBreaker', 'rankCompress'],
+    promo: ['promoRelax', 'rankCompress', 'expResonance', 'pointAmp', 'capBreaker', 'chronoCore']
   };
   const order = orderMap[strategy] || orderMap.balanced;
   if(strategy === 'balanced'){
@@ -1571,6 +1594,7 @@ function render(){
   pointModeButtons.forEach(button=>{
     button.setAttribute('aria-pressed',String(button.dataset.pointMode===pointMode));
   });
+  const promoMul=ascBonuses(state).promoMul;
   state.bars.forEach((bar,i)=>{
     const duration=period(i);
     const locked=bar.due===null;
@@ -1598,7 +1622,7 @@ function render(){
     $('action'+i).textContent=promotion?'昇格':'';
     $('action'+i).hidden=!promotion;
     button.setAttribute('aria-label','バー'+defs[i][0]+(promotion?'を昇格':'を強化'));
-    $('cost'+i).textContent=promotion?'周期 ×45 · 加算 ×'+rankMultiplier().toFixed(2):locked?'解放待ち':bar.level===maxLevel?'上限到達':
+    $('cost'+i).textContent=promotion?'周期 ×'+promoMul+' · 加算 ×'+rankMultiplier().toFixed(2):locked?'解放待ち':bar.level===maxLevel?'上限到達':
       count?'+'+count+' Lv / '+moneyLog(costLog):'次の1 Lv / '+moneyLog(costLog);
     button.disabled=!promotion&&(!count||state.fundsLog<costLog);
   });
