@@ -1242,7 +1242,6 @@ function renderHistory(){
       '<span class="hist-time">' + formatDuration(r.sec) + (isBest ? ' ★' : '') + '</span>' +
     '</div>';
   }).join('');
-  renderTrialSection(unlocked, shards);
 }
 
 function renderTrialSection(unlocked, shards){
@@ -1315,6 +1314,7 @@ function renderAscension(){
       ? '虹彩昇華を実行して +' + amount(reward) + ' 結晶'
       : '資金 e+100 以上で昇華可能（現在 ' + moneyLog(state.fundsLog) + '）';
 
+  renderTrialSection(unlocked, shards);
   const sig = JSON.stringify([unlocked, shards, state.ascUpgrades || {}]);
   if(sig === lastAscSig) return;
   lastAscSig = sig;
@@ -1397,6 +1397,7 @@ function renderMobileNavBadges(){
 function render(){
   renderRoadmap();
   renderAscension();
+  renderTrialSection(isAscensionUnlocked(state), state.ascensionShards || 0);
   renderAutomation();
   renderHistory();
   renderMilestones();
