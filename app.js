@@ -194,6 +194,7 @@ function startPrismTrial(trialId){
   state = {
     ...fresh(),
     ascensionUnlocked: true,
+    autoAscSpendUnlocked: Boolean(state.autoAscSpendUnlocked),
     ascensionCount: state.ascensionCount || 0,
     ascensionShards: shards - tr.cost,
     ascUpgrades: { ...(state.ascUpgrades || {}) },
@@ -383,7 +384,7 @@ function fresh(){
   return {
     cycleVersion:4,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
     totalPoints:0,growthLevel:0,speedLevel:0,rankBoostLevel:0,
-    rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},
+    rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},autoAscSpendUnlocked:false,
     unlockedMilestones:[],unlockedAutoStages:[],stageHistory:defaultStageHistory(),stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:0,medalChargeSec:0,medalCounts:{},autoSettings:defaultAutoSettings(),
     bars:defs.map(([, ,period],i)=>({level:0,rank:0,cycles:0,bonusSteps:0,due:i===0?period/gameSpeed:null}))
@@ -482,6 +483,7 @@ function load(){
       }
       data.ascUpgrades = cleanAscUp;
       data.ascensionUnlocked = Boolean(data.ascensionUnlocked) || data.ascensionCount > 0 || data.ascensionShards > 0 || (Number.isFinite(data.fundsLog) && data.fundsLog >= ascensionUnlockLog);
+      data.autoAscSpendUnlocked = Boolean(data.autoAscSpendUnlocked) || (Number.isFinite(data.fundsLog) && data.fundsLog >= 1000);
       const rawAuto=(data.autoSettings&&typeof data.autoSettings==='object')?data.autoSettings:{};
       let targetPts = Number.isSafeInteger(rawAuto.rebirthTargetPoints) && rawAuto.rebirthTargetPoints >= 1
         ? rawAuto.rebirthTargetPoints
@@ -595,7 +597,7 @@ function cloneStageHistory(stageHistory){
 function rebirth(){
   if(!canRebirth()) return 0;
   const reward=rebirthReward();
-  const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
+  const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,autoAscSpendUnlocked,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
   const nextRebirthCount=(rebirthCount||0)+1;
   state={
     ...fresh(),
@@ -606,6 +608,7 @@ function rebirth(){
     ascensionCount:ascensionCount||0,
     ascensionShards:ascensionShards||0,
     ascUpgrades:{...(ascUpgrades||{})},
+    autoAscSpendUnlocked:Boolean(autoAscSpendUnlocked),
     unlockedMilestones:[...(unlockedMilestones||[])],
     unlockedAutoStages:[...(unlockedAutoStages||[])],
     stageHistory:cloneStageHistory(stageHistory),
@@ -623,7 +626,7 @@ function rebirth(){
 function performAscension(){
   if(!canAscend(state)) return 0;
   const shards=ascensionShardReward(state);
-  const {rebirthCount,ascensionCount,ascensionShards,ascUpgrades,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
+  const {rebirthCount,ascensionCount,ascensionShards,ascUpgrades,autoAscSpendUnlocked,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
   state={
     ...fresh(),
     rebirthCount:rebirthCount||0,
@@ -631,6 +634,7 @@ function performAscension(){
     ascensionCount:(ascensionCount||0)+1,
     ascensionShards:(ascensionShards||0)+shards,
     ascUpgrades:{...(ascUpgrades||{})},
+    autoAscSpendUnlocked:Boolean(autoAscSpendUnlocked),
     unlockedMilestones:[...(unlockedMilestones||[])],
     unlockedAutoStages:[...(unlockedAutoStages||[])],
     stageHistory:cloneStageHistory(stageHistory),
@@ -1418,8 +1422,17 @@ $('asc-list').addEventListener('click', e => {
 });
 
 
+function syncAutoAscSpendUnlock(s=state){
+  if(!s) return false;
+  if(s.autoAscSpendUnlocked) return true;
+  if(Number.isFinite(s.fundsLog) && s.fundsLog >= 1000){
+    s.autoAscSpendUnlocked = true;
+    return true;
+  }
+  return false;
+}
 function isAutoAscSpendUnlocked(s=state){
-  return Boolean(s && Number.isFinite(s.fundsLog) && s.fundsLog >= 1000);
+  return syncAutoAscSpendUnlock(s);
 }
 function spendSingleShardByStrategy(strategy){
   const shards = state.ascensionShards || 0;
