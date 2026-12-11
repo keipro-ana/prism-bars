@@ -1244,6 +1244,7 @@ function renderHistory(){
   }).join('');
 }
 
+let lastTrialSig = '';
 function renderTrialSection(unlocked, shards){
   const banner = $('trial-banner');
   const listEl = $('trial-list');
@@ -1261,11 +1262,14 @@ function renderTrialSection(unlocked, shards){
     }
   }
   if(!listEl) return;
+  const tp = cloneTrialProgress(state.trialProgress);
+  const sig = JSON.stringify([unlocked, shards, Boolean(activeTrial), tp.bestRanks]);
+  if(sig === lastTrialSig) return;
+  lastTrialSig = sig;
   if(!unlocked){
     listEl.innerHTML = '<div class="trial-item"><div class="trial-desc">虹彩昇華を1回以上実行すると「試練のプリズム」が解放されます。</div></div>';
     return;
   }
-  const tp = cloneTrialProgress(state.trialProgress);
   listEl.innerHTML = prismTrials.map(tr => {
     const best = tp.bestRanks[tr.id] || '未挑戦';
     const canAfford = !activeTrial && shards >= tr.cost;
@@ -1397,7 +1401,6 @@ function renderMobileNavBadges(){
 function render(){
   renderRoadmap();
   renderAscension();
-  renderTrialSection(isAscensionUnlocked(state), state.ascensionShards || 0);
   renderAutomation();
   renderHistory();
   renderMilestones();
