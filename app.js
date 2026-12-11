@@ -107,10 +107,10 @@ const ascensionUpgrades = [
     id: 'pointAmp',
     name: '④ 虹ポイント増幅炉',
     desc: '転生時に獲得できる虹ポイントを乗算増幅し、周回速度を飛躍させます。',
-    maxLv: 20,
+    maxLv: 25,
     baseCost: 3,
     costMul: 1.7,
-    effectText: lv => '転生獲得pt ×' + (1.5 ** lv).toFixed(2)
+    effectText: lv => '転生獲得pt ×' + (1.75 ** lv).toFixed(2)
   },
   {
     id: 'chronoCore',
@@ -135,7 +135,7 @@ function ascensionShardReward(s=state){
   if(!Number.isFinite(s.fundsLog) || s.fundsLog < ascensionUnlockLog) return 0;
   const over = s.fundsLog - ascensionUnlockLog;
   const mul = milestoneBonuses(s).shardMul * medalBonuses(s).shardMul;
-  return Math.max(1, Math.floor(((1 + over / 10) ** 1.65) * mul));
+  return Math.max(1, Math.floor(((1 + over / 18) ** 1.35) * mul));
 }
 function ascBonuses(s=state){
   const u = (s && s.ascUpgrades) || {};
@@ -150,7 +150,7 @@ function ascBonuses(s=state){
     extraSpeedCap: lvCap * 2,
     extraRankCap: lvCap * 5,
     growthMul: 1 + lvCap * 0.6,
-    pointMul: 1.5 ** lvPt,
+    pointMul: 1.75 ** lvPt,
     speedMul: 0.75 ** lvChr,
     autoAscendUnlocked: lvChr >= 3
   };
@@ -370,7 +370,11 @@ const canPromote=bar=>bar.due!==null&&bar.level===maxLevel&&bar.rank<maxRank;
 const spentPoints=()=>upgradeCostRange(0,state.growthLevel,5)+upgradeCostRange(0,state.speedLevel,3)+upgradeCostRange(0,state.rankBoostLevel,3);
 const points=()=>state.totalPoints-spentPoints();
 const canRebirth=()=>state.bars.at(-1).due!==null;
-const baseRebirthReward=()=>1+Math.floor(Math.max(0,addLogs(state.fundsLog,0))/5)+milestoneBonuses(state).rebirthBonus+medalBonuses(state).rebirthBonus;
+const baseRebirthReward=()=>{
+  const logVal=Math.max(0,addLogs(state.fundsLog,0));
+  const scaledGain=Math.floor(logVal/5)+Math.floor((logVal**1.35)/25);
+  return 1+scaledGain+milestoneBonuses(state).rebirthBonus+medalBonuses(state).rebirthBonus;
+};
 const rebirthReward=()=>Math.max(1,Math.floor(baseRebirthReward()*autoRebirthMultiplier(state)*ascBonuses(state).pointMul));
 
 function showToast(title,sub){
@@ -890,14 +894,17 @@ function renderAutomation(){
     : '覚醒段階 ' + unlockedCnt + ' / ' + autoStages.length + ' 解放中！解放段階に応じて転生時の獲得ポイントに +' + bonusPct + '% のボーナスが乗ります。';
 
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
+  const targetShards = Math.max(1, Number(cfg.ascendTargetShards) || 10);
+  const autoAscUnlocked = ascBonuses(state).autoAscendUnlocked;
   const sig = JSON.stringify([
     autoStages.map(st => st.checkUnlock(state)),
-    cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts
+    cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts,
+    autoAscUnlocked, cfg.autoAscend, targetShards
   ]);
   if(sig === lastAutoSig) return;
   lastAutoSig = sig;
 
-  list.innerHTML = autoStages.map(st => {
+  const stageCardsHtml = autoStages.map(st => {
     const unlocked = st.checkUnlock(state);
     let controlHtml = '';
     if(!unlocked){
@@ -929,6 +936,20 @@ function renderAutomation(){
       '<div class="auto-controls">' + controlHtml + '</div>' +
     '</div>';
   }).join('');
+
+  const ascOn = Boolean(cfg.autoAscend);
+  const ascControlHtml = autoAscUnlocked
+    ? '<button type="button" class="auto-toggle" data-auto-key="autoAscend" aria-pressed="' + ascOn + '">' + (ascOn ? '自動昇華 ON' : '自動昇華 OFF') + '</button>' +
+      '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="ascendTargetShards" min="1" step="1" value="' + targetShards + '" aria-label="自動昇華の目標結晶"> 結晶以上で昇華</label>'
+    : '<span class="auto-lock-tag">解放条件：昇華強化「⑤ クロノ・オーバードライブ」Lv.3</span>';
+
+  const ascCardHtml = '<div class="auto-item' + (autoAscUnlocked ? ' unlocked' : '') + '">' +
+    '<div class="auto-top"><span class="auto-name">⑤ 自動昇華</span><span class="bonus-chip">昇華炉心</span></div>' +
+    '<div class="auto-desc">昇華可能かつ指定した目標結晶数以上に達すると、自動で虹彩昇華を実行します。</div>' +
+    '<div class="auto-controls">' + ascControlHtml + '</div>' +
+  '</div>';
+
+  list.innerHTML = stageCardsHtml + ascCardHtml;
 }
 
 $('auto-list').addEventListener('click', e => {
@@ -1050,26 +1071,9 @@ function renderAscension(){
       ? '虹彩昇華を実行して +' + amount(reward) + ' 結晶'
       : '資金 e+100 以上で昇華可能（現在 ' + moneyLog(state.fundsLog) + '）';
 
-  const autoBox = $('asc-auto-box');
-  autoBox.hidden = !ab.autoAscendUnlocked;
-  if(ab.autoAscendUnlocked){
-    const tgl = $('auto-ascend-toggle');
-    const on = Boolean(cfg.autoAscend);
-    tgl.setAttribute('aria-pressed', String(on));
-    tgl.textContent = on ? '自動昇華 ON' : '自動昇華 OFF';
-  }
-
-  const sig = JSON.stringify([unlocked, shards, state.ascUpgrades || {}, ab.autoAscendUnlocked, cfg.ascendTargetShards]);
+  const sig = JSON.stringify([unlocked, shards, state.ascUpgrades || {}]);
   if(sig === lastAscSig) return;
   lastAscSig = sig;
-
-  if(ab.autoAscendUnlocked){
-    const sel = $('auto-ascend-target');
-    const targets = [1, 3, 5, 10, 25, 50, 100, 250, 500, 1000];
-    sel.innerHTML = targets.map(t =>
-      '<option value="' + t + '"' + ((cfg.ascendTargetShards||10)===t ? ' selected' : '') + '>' + t + ' 結晶以上で自動昇華</option>'
-    ).join('');
-  }
 
   const listEl = $('asc-list');
   if(!unlocked){
@@ -1121,22 +1125,22 @@ $('asc-list').addEventListener('click', e => {
     render();
   }
 });
-$('auto-ascend-toggle').onclick = () => {
-  state.autoSettings.autoAscend = !state.autoSettings.autoAscend;
-  save();
-  render();
-};
-$('auto-ascend-target').onchange = e => {
-  state.autoSettings.ascendTargetShards = Number(e.target.value);
-  save();
-  render();
-};
 
+
+function isAutoActionReady(){
+  const cfg = state.autoSettings || defaultAutoSettings();
+  const rebirthReady = autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth() &&
+    rebirthReward() >= Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
+  const ascendReady = ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state) &&
+    ascensionShardReward(state) >= Math.max(1, Number(cfg.ascendTargetShards) || 10);
+  return rebirthReady || ascendReady;
+}
 function renderMobileNavBadges(){
   const readyMap = {
     ascend: canAscend(state),
     points: canRebirth(),
-    medals: (state.medalTickets || 0) >= 1
+    medals: (state.medalTickets || 0) >= 1,
+    auto: isAutoActionReady()
   };
   panelButtons.forEach(btn => {
     const isReady = Boolean(readyMap[btn.dataset.panel]);

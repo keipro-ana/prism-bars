@@ -574,6 +574,11 @@ summary { cursor: pointer; font-size: .8rem; }
     --nav-glow: #e27dff94;
     background: linear-gradient(135deg, #4b2369, #223b66);
   }
+  .mobile-nav button[data-panel="auto"].is-ready {
+    --nav-accent: #9ef7ff;
+    --nav-glow: #66e5ff8c;
+    background: linear-gradient(135deg, #1b435e, #2a2459);
+  }
   .mobile-nav button[data-panel="points"].is-ready {
     --nav-accent: #c7a6ff;
     --nav-glow: #a67cff8c;
