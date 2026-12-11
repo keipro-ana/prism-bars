@@ -2,7 +2,7 @@
 const defs = [
   ['赤','#ff808b',2.5,5],['青','#79b9ff',4.2,40],['緑','#84e3a0',7.0,320],
   ['黄','#ffe37c',11.5,2560],['紫','#d2a7ff',18.5,20480],['橙','#ffb47f',29,163840],
-  ['水色','#80e5ec',45,1310720],['桃','#ffa8d8',68,10485760],['白','#eef2fa',100,83886080],
+  ['水','#80e5ec',45,1310720],['桃','#ffa8d8',68,10485760],['白','#eef2fa',100,83886080],
   ['虹','#c3c7ff',145,671088640]
 ];
 
@@ -413,9 +413,9 @@ function upgradeCostRange(currentLv,count,scaleStep){
   }
   return total;
 }
-function load(){
+function parseSaveData(rawInput){
   try{
-    const data=JSON.parse(localStorage.getItem(key));
+    const data = typeof rawInput === 'string' ? JSON.parse(rawInput) : JSON.parse(JSON.stringify(rawInput));
     if(data && [data.time,data.savedAt].every(n=>Number.isFinite(n)&&n>=0) &&
        (Number.isFinite(data.fundsLog)||data.fundsLog===null||Number.isFinite(data.funds)&&data.funds>=0) &&
        Array.isArray(data.bars)&&data.bars.length===defs.length&&data.bars.every(bar=>
@@ -543,7 +543,10 @@ function load(){
       return data;
     }
   }catch{}
-  return fresh();
+  return null;
+}
+function load(){
+  return parseSaveData(localStorage.getItem(key)) || fresh();
 }
 let state=load(), wallTime=Date.now(), purchaseMode="1", lastDrawItems=[];
 const modeButtons=Array.from(document.querySelectorAll("[data-mode]"));
@@ -1660,6 +1663,98 @@ pointModeButtons.forEach(button=>{button.onclick=()=>{
   save();
   render();
 };});
+$('export-save')?.addEventListener('click', () => {
+  if(activeTrial){
+    showToast('エクスポート不可', '試練の進行中は書き出しできません。先に帰還してください。');
+    return;
+  }
+  sync();
+  save();
+  const payload = {
+    app: 'prism-bars',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    saveData: JSON.parse(JSON.stringify(state))
+  };
+  const jsonStr = JSON.stringify(payload, null, 2);
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const pad = n => String(n).padStart(2, '0');
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `prism-bars-save-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if(typeof playSe === 'function') playSe('click');
+  showToast('エクスポート完了', 'セーブデータファイルを書き出しました。');
+});
+
+$('import-save')?.addEventListener('click', () => {
+  if(activeTrial){
+    showToast('インポート不可', '試練の進行中は読み込みできません。先に帰還してください。');
+    return;
+  }
+  const fileInput = $('import-file');
+  if(!fileInput) return;
+  fileInput.value = '';
+  fileInput.click();
+});
+
+$('import-file')?.addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(String(reader.result || ''));
+      const candidate = (parsed && typeof parsed === 'object' && parsed.saveData && typeof parsed.saveData === 'object')
+        ? parsed.saveData
+        : parsed;
+      const validated = parseSaveData(candidate);
+      if(!validated){
+        showToast('インポート失敗', 'セーブデータの形式が正しくありません。');
+        return;
+      }
+      const fundsText = moneyLog(validated.fundsLog);
+      const rbText = validated.rebirthCount || 0;
+      const ascText = validated.ascensionCount || 0;
+      openModal({
+        title: 'セーブデータのインポート',
+        body: '選択したファイルの進行状況を読み込み、現在のデータを上書きしますか？',
+        sub: `資金: ${fundsText} / 転生: ${rbText}回 / 昇華: ${ascText}回`,
+        okText: '読み込む',
+        onConfirm: () => {
+          trialSnapshot = null;
+          activeTrial = null;
+          validated.savedAt = Date.now();
+          state = validated;
+          wallTime = Date.now();
+          lastDrawItems = [];
+          if(typeof lastAutoSig !== 'undefined') lastAutoSig = '';
+          if(typeof lastHistorySig !== 'undefined') lastHistorySig = '';
+          if(typeof lastTrialSig !== 'undefined') lastTrialSig = '';
+          if(typeof lastAscSig !== 'undefined') lastAscSig = '';
+          for(let i = 0; i < seenCycles.length; i++){
+            seenCycles[i] = state.bars[i] ? state.bars[i].cycles : 0;
+          }
+          $('bulk-result').textContent = 'セーブデータをインポートしました。';
+          save();
+          render();
+          if(typeof playSe === 'function') playSe('milestone');
+          showToast('インポート完了', 'ファイルの続きから再開しました。');
+        }
+      });
+    }catch{
+      showToast('インポート失敗', 'JSONファイルの読み込みに失敗しました。');
+    }
+  };
+  reader.readAsText(file);
+});
+
 $('reset').onclick=()=>{
   openModal({
     title:'データの初期化',
