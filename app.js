@@ -378,12 +378,40 @@ function achievementFundsLog(){return getActiveTrialDef()?.seal?0:achievementCou
 let lastAchievementSig='';
 function renderAchievements(){const el=$('achievement-list');if(!el)return;const a=activeTrial?trialSnapshot.state.achievements:state.achievements;const count=achievementCount(a);$('achievement-count').textContent=count+' / '+achievementDefs.reduce((n,d)=>n+d[3].length,0)+' 段階';$('achievement-bonus').textContent='獲得資金 ×'+moneyLog(count*achievementRewardLog)+(activeTrial?(getActiveTrialDef()?.seal?'（永続封印で無効）':'（試練中は記録更新なし）'):'');const sig=JSON.stringify({...a,seconds:Math.floor((a?.seconds||0)/60),funds:Math.floor((a?.funds||0)*100)/100});if(sig===lastAchievementSig)return;lastAchievementSig=sig;const fmt=(d,v)=>d[0]==='funds'?'e+'+v.toFixed(2):d[0]==='seconds'?amount(Math.floor(v/60))+' 分':v.toLocaleString('ja-JP',{maximumFractionDigits:3});el.innerHTML=achievementDefs.map(d=>{const v=achievementValue(a?.[d[0]]),lv=achievementLevel(d,v),next=d[3][lv],prev=d[3][lv-1]||0,pct=next===undefined?100:Math.max(0,Math.min(100,100*(v-prev)/(next-prev)));return '<div class="achievement-item"><div class="between"><b>'+d[1]+'</b><strong>Lv.'+lv+' / '+d[3].length+'</strong></div><small>'+d[2]+'</small><div class="eff-track"><div style="width:'+pct+'%"></div></div><div class="between"><small>'+fmt(d,v)+' / '+(next===undefined?'MAX':fmt(d,next))+'</small><small>'+(next===undefined?'全段階達成':'次の報酬 ×1.05')+'</small></div></div>';}).join('');}
 
+const autoNoticeIds=['autoBar','autoPromote','autoPoints','autoRebirth','autoAscend','autoAscSpend'];
+function cleanAutoNotice(raw){
+  const clean=a=>Array.isArray(a)?[...new Set(a.filter(id=>autoNoticeIds.includes(id)))]:[];
+  return {seen:clean(raw?.seen),ack:clean(raw?.ack)};
+}
+function unlockedAutoNoticeIds(s){
+  return [...autoStages.filter(st=>st.checkUnlock(s)).map(st=>st.id),
+    ...(ascBonuses(s).autoAscendUnlocked?['autoAscend']:[]),
+    ...(isAutoAscSpendUnlocked(s)?['autoAscSpend']:[])];
+}
+function autoNoticePending(s,kind){
+  if(activeTrial)return [];
+  const n=cleanAutoNotice(s.autoNotice);
+  return unlockedAutoNoticeIds(s).filter(id=>!n[kind].includes(id)&&!s.autoSettings?.[id]);
+}
+function markAutoNoticeSeen(s){
+  if(activeTrial)return false;
+  const n=cleanAutoNotice(s.autoNotice);
+  const next=[...new Set([...n.seen,...unlockedAutoNoticeIds(s)])];
+  if(next.length===n.seen.length)return false;
+  s.autoNotice={...n,seen:next};return true;
+}
+function acknowledgeAutoNotice(s,id){
+  if(activeTrial||!unlockedAutoNoticeIds(s).includes(id))return;
+  const n=cleanAutoNotice(s.autoNotice);
+  s.autoNotice={seen:[...new Set([...n.seen,id])],ack:[...new Set([...n.ack,id])]};
+}
+function autoNewHtml(id){return autoNoticePending(state,'ack').includes(id)?' <span class="auto-new">NEW</span>':'';}
 function fresh(){
   return {
     achievements:Object.fromEntries(achievementDefs.map(d=>[d[0],0])),rebirthStats:cleanRebirthStats(),cycleVersion:5,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
     totalPoints:0,growthLevel:0,speedLevel:0,rankBoostLevel:0,
     rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},autoAscSpendUnlocked:false,
-    unlockedMilestones:[],unlockedAutoStages:[],stageHistory:defaultStageHistory(),stageReachedFlags:defaultStageReachedFlags(),
+    unlockedMilestones:[],unlockedAutoStages:[],autoNotice:cleanAutoNotice(),stageHistory:defaultStageHistory(),stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:0,medalChargeSec:0,medalCounts:{},autoSettings:defaultAutoSettings(),
     autoDelayTimers:{rebirthReadyMs:0,ascendReadyMs:0},
     bars:defs.map(([, ,period],i)=>({level:0,rank:0,cycles:0,bonusSteps:0,stepsLog:null,due:i===0?period/gameSpeed:null}))
@@ -546,6 +574,11 @@ function parseSaveData(rawInput){
           data.unlockedAutoStages.push(st.id);
         }
       }
+      data.autoNotice=cleanAutoNotice(data.autoNotice);
+      for(const id of unlockedAutoNoticeIds(data))if(data.autoSettings?.[id]){
+        if(!data.autoNotice.seen.includes(id))data.autoNotice.seen.push(id);
+        if(!data.autoNotice.ack.includes(id))data.autoNotice.ack.push(id);
+      }
       data.trialProgress=cloneTrialProgress(data.trialProgress);
       data.achievements=normalizeAchievements(data);
       data.cycleVersion=5;
@@ -573,6 +606,7 @@ panelButtons.forEach(button=>{
   button.onclick=()=>{
     $('game').dataset.mobilePanel=button.dataset.panel;
     panelButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+    if(button.dataset.panel==='auto'){if(markAutoNoticeSeen(state))save();renderMobileNavBadges();}
     if(typeof playSe==='function') playSe('click');
   };
 });
@@ -652,6 +686,7 @@ function rebirth(){
     autoAscSpendUnlocked:Boolean(autoAscSpendUnlocked),
     unlockedMilestones:[...(unlockedMilestones||[])],
     unlockedAutoStages:[...(unlockedAutoStages||[])],
+    autoNotice:cleanAutoNotice(state.autoNotice),
     stageHistory:cloneStageHistory(stageHistory),
     stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:medalTickets||0,
@@ -685,6 +720,7 @@ function performAscension(){
     autoAscSpendUnlocked:Boolean(autoAscSpendUnlocked),
     unlockedMilestones:[...(unlockedMilestones||[])],
     unlockedAutoStages:[...(unlockedAutoStages||[])],
+    autoNotice:cleanAutoNotice(state.autoNotice),
     stageHistory:cloneStageHistory(stageHistory),
     stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:medalTickets||0,
@@ -1224,7 +1260,7 @@ function renderAutomation(){
     autoStages.map(st => st.checkUnlock(state)),
     cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts, rebirthDelayMs, normalizeRebirthConfig(cfg),
     autoAscUnlocked, cfg.autoAscend, cfg.pauseRebirthForAscend, targetShards, ascendDelayMs,
-    autoAscSpendUnlocked, cfg.autoAscSpend, cfg.ascSpendStrategy
+    autoAscSpendUnlocked, cfg.autoAscSpend, cfg.ascSpendStrategy, autoNoticePending(state,'ack')
   ]);
   if(sig === lastAutoSig) return;
   lastAutoSig = sig;
@@ -1255,7 +1291,7 @@ function renderAutomation(){
       controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoRebirth" aria-pressed="' + on + '">' + (on ? '自動転生 ON' : '自動転生 OFF') + '</button>' + rebirthConfigHtml(cfg);
     }
     return '<div class="auto-item' + (unlocked ? ' unlocked' : '') + '">' +
-      '<div class="auto-top"><span class="auto-name">' + st.name + '</span><span class="bonus-chip">転生 +' + st.rebirthPct + '%</span></div>' +
+      '<div class="auto-top"><span class="auto-name">' + st.name + autoNewHtml(st.id) + '</span><span class="bonus-chip">転生 +' + st.rebirthPct + '%</span></div>' +
       '<div class="auto-desc">' + st.desc + '</div>' +
       '<div class="auto-controls">' + controlHtml + '</div>' +
     '</div>';
@@ -1270,7 +1306,7 @@ function renderAutomation(){
     : '<span class="auto-lock-tag">解放条件：昇華強化「⑤ クロノ・オーバードライブ」Lv.3</span>';
 
   const ascCardHtml = '<div class="auto-item' + (autoAscUnlocked ? ' unlocked' : '') + '">' +
-    '<div class="auto-top"><span class="auto-name">⑤ 自動昇華</span><span class="bonus-chip">昇華炉心</span></div>' +
+    '<div class="auto-top"><span class="auto-name">⑤ 自動昇華' + autoNewHtml('autoAscend') + '</span><span class="bonus-chip">昇華炉心</span></div>' +
     '<div class="auto-desc">昇華可能かつ指定した目標結晶数以上に達すると、自動で虹彩昇華を実行します。</div>' +
     '<div class="auto-controls">' + ascControlHtml + '</div>' +
   '</div>';
@@ -1291,7 +1327,7 @@ function renderAutomation(){
     : '<span class="auto-lock-tag">解放条件：資金 e+1000 到達（現在 ' + moneyLog(state.fundsLog) + '）</span>';
 
   const ascSpendCardHtml = '<div class="auto-item' + (autoAscSpendUnlocked ? ' unlocked' : '') + '">' +
-    '<div class="auto-top"><span class="auto-name">⑥ 結晶自動割り振り</span><span class="bonus-chip">e+1000</span></div>' +
+    '<div class="auto-top"><span class="auto-name">⑥ 結晶自動割り振り' + autoNewHtml('autoAscSpend') + '</span><span class="bonus-chip">e+1000</span></div>' +
     '<div class="auto-desc">所持している昇華結晶を、選択した方針に従って昇華強化へ自動で割り振ります。</div>' +
     '<div class="auto-controls">' + ascSpendControlHtml + '</div>' +
   '</div>';
@@ -1304,6 +1340,7 @@ $('auto-list').addEventListener('click', e => {
   if(!btn) return;
   const k = btn.dataset.autoKey;
   state.autoSettings[k] = !state.autoSettings[k];
+  if(state.autoSettings[k])acknowledgeAutoNotice(state,k);
   save();
   render();
 });
@@ -1562,6 +1599,8 @@ function isAutoActionReady(){
   return rebirthReady || ascendReady;
 }
 function renderMobileNavBadges(){
+  if($('game').dataset.mobilePanel==='auto'&&markAutoNoticeSeen(state))save();
+  const newAuto=autoNoticePending(state,'seen').length>0;
   const readyMap = {
     ascend: canAscend(state),
     points: canRebirth(),
@@ -1571,6 +1610,7 @@ function renderMobileNavBadges(){
   panelButtons.forEach(btn => {
     const isReady = Boolean(readyMap[btn.dataset.panel]);
     btn.classList.toggle('is-ready', isReady);
+    btn.classList.toggle('has-auto-new',btn.dataset.panel==='auto'&&newAuto);
   });
 }
 
