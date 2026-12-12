@@ -1159,3 +1159,11 @@ body[data-evo="8"] .hero::before {
 /* Show saved switches even when awakening has temporarily locked automation. */
 .auto-saved-status {font-size:.66rem;color:#9cb2cf;padding:2px 6px;}
 .auto-saved-status.saved-on {color:#98f5d8;}
+
+/* Compact next milestone: exactly one row at every screen width. */
+#roadmap-bar { grid-template-columns: minmax(0, 1fr); gap: 0; }
+#roadmap-bar .road-step[hidden] { display: none !important; }
+#roadmap-bar .road-desc { display: none !important; }
+#roadmap-bar .road-head { margin-bottom: 0; white-space: nowrap; }
+#roadmap-bar .road-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#roadmap-bar .road-status { flex-shrink: 0; }

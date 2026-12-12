@@ -1425,33 +1425,34 @@ function formatTimer(sec){
 }
 
 function renderRoadmap(){
-  const allBarsOpen = canRebirth();
-  const hasRebirthed = (state.rebirthCount||0) >= 1;
-  const autoCount = autoUnlockedCount(state);
+  const base=activeTrial&&trialSnapshot?trialSnapshot.state:state;
+  const allBarsOpen = base.bars[defs.length-1].due!==null;
+  const hasRebirthed = (base.rebirthCount||0) >= 1;
+  const autoCount = autoUnlockedCount(base);
   const r1 = $('road-1'), r2 = $('road-2'), r3 = $('road-3');
   if(!r1) return;
 
   r1.classList.toggle('is-done', hasRebirthed);
   r1.classList.toggle('is-active', !hasRebirthed);
   $('road-st-1').textContent = hasRebirthed
-    ? '転生 ' + state.rebirthCount + '回'
+    ? '転生 ' + base.rebirthCount + '回'
     : allBarsOpen
       ? '転生可能'
-      : unlockedBarCount(state.bars) + ' / 10 色';
+      : unlockedBarCount(base.bars) + ' / 10 色';
 
   const stage2Unlocked = autoCount >= 1;
   r2.classList.toggle('is-done', autoCount >= autoStages.length);
   r2.classList.toggle('is-active', stage2Unlocked && autoCount < autoStages.length);
   $('road-st-2').textContent = stage2Unlocked
-    ? '覚醒 ' + autoCount + ' / ' + autoStages.length
+    ? '解放 ' + autoCount + ' / ' + autoStages.length
     : '初回転生で①解放';
 
-  const ascUnlocked = isAscensionUnlocked(state);
-  const ascCnt = state.ascensionCount || 0;
+  const ascUnlocked = isAscensionUnlocked(base);
+  const ascCnt = base.ascensionCount || 0;
   r3.classList.toggle('is-done', ascCnt >= 1);
   r3.classList.toggle('is-active', ascUnlocked && ascCnt === 0);
   $('road-st-3').textContent = ascCnt >= 1
-    ? '昇華 ' + ascCnt + '回' + (state.awakening?.count?'（覚醒周期）':'')
+    ? '昇華 ' + ascCnt + '回' + (base.awakening?.count?'（覚醒周期）':'')
     : ascUnlocked
       ? '昇華可能'
       : 'e+100で解放';
@@ -1459,7 +1460,6 @@ function renderRoadmap(){
   // 試練内の一時データではなく本編の覚醒進捗を表示する。
   const r4=$('road-4');
   if(!r4)return;
-  const base=activeTrial&&trialSnapshot?trialSnapshot.state:state;
   const conditions=awakeningConditions(base);
   const done=conditions.filter(([,v,m])=>v>=m).length;
   const count=base.awakening?.count||0;
@@ -1467,7 +1467,14 @@ function renderRoadmap(){
   r4.classList.toggle('is-done',count>0||ready);
   r4.classList.toggle('is-active',!count&&!ready&&(base.ascensionCount||0)>0);
   r4.classList.toggle('is-awakening-ready',ready);
-  $('road-st-4').textContent=ready?'覚醒可能':count?'覚醒 '+count+'回':'条件 '+done+' / '+conditions.length;
+  $('road-st-4').textContent=ready?'覚醒可能':'条件 '+done+' / '+conditions.length;
+  // 次の未達成ステップだけ表示。覚醒後は現在の周期で再判定。
+  const next=ready?4:!hasRebirthed?1:autoCount<autoStages.length?2:ascCnt<1?3:4;
+  for(const [i,row] of [r1,r2,r3,r4].entries()){
+    row.hidden=i+1!==next;
+    row.classList.toggle('is-active',i+1===next&&!ready);
+  }
+  if(activeTrial) $('road-st-4').textContent='条件 '+done+' / '+conditions.length;
   $('road-desc-4').textContent=ready?(count?'累計覚醒 '+count+'回・次の覚醒が可能':'6条件達成・覚醒タブから実行可能'):count?'覚醒タブで次回の条件を確認':'覚醒タブの6条件を満たして虹彩覚醒する';
   if(ready&&!count&&!state.awakening?.readyNotified){
     state.awakening=cleanAwakening(state.awakening);
@@ -1488,7 +1495,7 @@ function renderAutomation(){
   const unlockedCnt = autoUnlockedCount(state);
   $('auto-summary').textContent = unlockedCnt === 0
     ? '①は初回転生で解放され、②〜④は全10色の昇格回数に応じて段階的に解放されます（最大 +' + (autoStages.reduce((a,b)=>a+b.rebirthPct,0)) + '% ボーナス）。'
-    : '覚醒段階 ' + unlockedCnt + ' / ' + autoStages.length + ' 解放中！解放段階に応じて転生時の獲得ポイントに +' + bonusPct + '% のボーナスが乗ります。';
+    : '転生報酬対象の自動化 ' + unlockedCnt + ' / ' + autoStages.length + ' 解放中！解放段階に応じて転生時の獲得ポイントに +' + bonusPct + '% のボーナスが乗ります。';
 
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
   const rebirthDelayMs = Math.max(0, Number(cfg.autoRebirthDelayMs) || 0);
@@ -1504,11 +1511,13 @@ function renderAutomation(){
   if(sig === lastAutoSig) return;
   lastAutoSig = sig;
 
+  const statusChip = unlocked => '<span class="bonus-chip">' + (unlocked ? '解放済み' : '未解放') + '</span>';
+  const conditionLine = text => '<div class="auto-desc auto-condition">' + text + '</div>';
   const stageCardsHtml = autoStages.map(st => {
     const unlocked = st.checkUnlock(state);
     let controlHtml = '';
     if(!unlocked){
-      controlHtml = '<span class="auto-lock-tag">' + st.unlockText + '</span>' + savedAutoStatus(st.id,cfg);
+      controlHtml = savedAutoStatus(st.id,cfg);
     } else if(st.id === 'autoBar'){
       const on = Boolean(cfg.autoBar);
       controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoBar" aria-pressed="' + on + '">' + (on ? '自動強化 ON' : '自動強化 OFF') + '</button>';
@@ -1530,7 +1539,9 @@ function renderAutomation(){
       controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoRebirth" aria-pressed="' + on + '">' + (on ? '自動転生 ON' : '自動転生 OFF') + '</button>' + rebirthConfigHtml(cfg);
     }
     return '<div class="auto-item' + (unlocked ? ' unlocked' : '') + '">' +
-      '<div class="auto-top"><span class="auto-name">' + st.name + autoNewHtml(st.id) + '</span><span class="bonus-chip">転生 +' + st.rebirthPct + '%</span></div>' +
+      '<div class="auto-top"><span class="auto-name">' + st.name + autoNewHtml(st.id) + '</span>' + statusChip(unlocked) + '</div>' +
+      conditionLine(st.unlockText + ' ／ または自動調律覚醒取得') +
+      '<div class="auto-desc">解放報酬：転生獲得PP +' + st.rebirthPct + '%</div>' +
       '<div class="auto-desc">' + st.desc + '</div>' +
       '<div class="auto-controls">' + controlHtml + '</div>' +
     '</div>';
@@ -1541,10 +1552,11 @@ function renderAutomation(){
     ? '<button type="button" class="auto-toggle" data-auto-key="autoAscend" aria-pressed="' + ascOn + '">' + (ascOn ? '自動昇華 ON' : '自動昇華 OFF') + '</button>' +
       '<button type="button" class="auto-toggle" data-auto-key="pauseRebirthForAscend" aria-pressed="' + Boolean(cfg.pauseRebirthForAscend) + '">昇華優先 ' + (cfg.pauseRebirthForAscend?'ON':'OFF') + '</button>' +
       '<label class="auto-target-wrap"><input type="number" class="auto-num-input" data-auto-num="autoAscendDelayMs" min="0" step="50" value="' + ascendDelayMs + '" aria-label="自動昇華の待機ミリ秒"> ms待機して昇華</label>'
-    : '<span class="auto-lock-tag">解放条件：昇華強化「⑤ クロノ・オーバードライブ」Lv.3</span>' + savedAutoStatus('autoAscend',cfg);
+    : savedAutoStatus('autoAscend',cfg);
 
   const ascCardHtml = '<div class="auto-item' + (autoAscUnlocked ? ' unlocked' : '') + '">' +
-    '<div class="auto-top"><span class="auto-name">⑤ 自動昇華' + autoNewHtml('autoAscend') + '</span><span class="bonus-chip">昇華炉心</span></div>' +
+    '<div class="auto-top"><span class="auto-name">⑤ 自動昇華' + autoNewHtml('autoAscend') + '</span>' + statusChip(autoAscUnlocked) + '</div>' +
+    conditionLine('解放条件：昇華強化「⑤ クロノ・オーバードライブ」Lv.3 ／ または自動調律覚醒取得') +
     '<div class="auto-desc">資金e+100到達後、指定した待機時間で自動昇華します。結晶数は資金に依存しません。</div>' +
     '<div class="auto-controls">' + ascControlHtml + '</div>' +
   '</div>';
@@ -1562,18 +1574,19 @@ function renderAutomation(){
   const ascSpendControlHtml = autoAscSpendUnlocked
     ? '<button type="button" class="auto-toggle" data-auto-key="autoAscSpend" aria-pressed="' + ascSpendOn + '">' + (ascSpendOn ? '自動割り振り ON' : '自動割り振り OFF') + '</button>' +
       '<select class="auto-sub-select" data-auto-select="ascSpendStrategy" aria-label="結晶配分方針">' + spendOpts + '</select>'
-    : '<span class="auto-lock-tag">解放条件：資金 e+1000 到達（現在 ' + moneyLog(state.fundsLog) + '）</span>' + savedAutoStatus('autoAscSpend',cfg);
+    : savedAutoStatus('autoAscSpend',cfg);
 
   const ascSpendCardHtml = '<div class="auto-item' + (autoAscSpendUnlocked ? ' unlocked' : '') + '">' +
-    '<div class="auto-top"><span class="auto-name">⑥ 結晶自動割り振り' + autoNewHtml('autoAscSpend') + '</span><span class="bonus-chip">e+1000</span></div>' +
+    '<div class="auto-top"><span class="auto-name">⑥ 結晶自動割り振り' + autoNewHtml('autoAscSpend') + '</span>' + statusChip(autoAscSpendUnlocked) + '</div>' +
+    conditionLine('解放条件：資金 e+1000 到達 ／ または自動調律覚醒取得') +
     '<div class="auto-desc">所持している昇華結晶を、選択した方針に従って昇華強化へ自動で割り振ります。</div>' +
     '<div class="auto-controls">' + ascSpendControlHtml + '</div>' +
   '</div>';
 
   const skillUnlocked=state.ascensionCount>=1||awLevel('auto',state)>0;
   const skillOpts=[['balanced','バランス'],...skillDefs.map(([id,n])=>[id,n+'優先'])].map(([id,n])=>'<option value="'+id+'"'+(cfg.skillStrategy===id?' selected':'')+'>'+n+'</option>').join('');
-  const skillControls=skillUnlocked?'<button type="button" class="auto-toggle" data-auto-key="autoSkill" aria-pressed="'+Boolean(cfg.autoSkill)+'">自動割り振り '+(cfg.autoSkill?'ON':'OFF')+'</button><select class="auto-sub-select" data-auto-select="skillStrategy" aria-label="技能配分方針">'+skillOpts+'</select>':'<span class="auto-lock-tag">解放条件：初回虹彩昇華</span>'+savedAutoStatus('autoSkill',cfg);
-  const skillCard='<div class="auto-item'+(skillUnlocked?' unlocked':'')+'"><div class="auto-top"><span class="auto-name">⑦ 転生技能自動割り振り'+autoNewHtml('autoSkill')+'</span><span class="bonus-chip">初回昇華</span></div><div class="auto-desc">所持SPで技能を自動強化します。優先技能を購入できない場合は他の技能を強化します。</div><div class="auto-controls">'+skillControls+'</div></div>';
+  const skillControls=skillUnlocked?'<button type="button" class="auto-toggle" data-auto-key="autoSkill" aria-pressed="'+Boolean(cfg.autoSkill)+'">自動割り振り '+(cfg.autoSkill?'ON':'OFF')+'</button><select class="auto-sub-select" data-auto-select="skillStrategy" aria-label="技能配分方針">'+skillOpts+'</select>':savedAutoStatus('autoSkill',cfg);
+  const skillCard='<div class="auto-item'+(skillUnlocked?' unlocked':'')+'"><div class="auto-top"><span class="auto-name">⑦ 転生技能自動割り振り'+autoNewHtml('autoSkill')+'</span>'+statusChip(skillUnlocked)+'</div>'+conditionLine('解放条件：初回虹彩昇華 ／ または自動調律覚醒取得')+'<div class="auto-desc">所持SPで技能を自動強化します。優先技能を購入できない場合は他の技能を強化します。</div><div class="auto-controls">'+skillControls+'</div></div>';
   const cards={basic:stageCardsHtml.slice(0,2).join(''),rebirth:stageCardsHtml.slice(2).join('')+skillCard,ascend:ascCardHtml+ascSpendCardHtml};
   list.innerHTML=Object.keys(autoGroups).map(name=>'<div class="auto-pane" id="auto-pane-'+name+'"'+(name===autoSubtab?'':' hidden')+'>'+cards[name]+'</div>').join('');
 }
