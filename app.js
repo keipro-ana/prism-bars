@@ -72,37 +72,37 @@ const autoStages = [
   {
     id: 'autoBar',
     name: '① 自動バー強化',
-    unlockText: '解放条件：全10色のバーを2回昇格',
+    unlockText: '解放条件：初回転生',
     desc: '資金が貯まると赤から順に最大まで強化します。②もONなら昇格をまたいで一括強化します。',
     rebirthPct: 20,
-    checkCondition: s => allBarsRankAtLeast(s.bars, 2),
+    checkCondition: s => (s.rebirthCount||0) >= 1,
     checkUnlock: s => isAutoStageUnlocked(s, 'autoBar')
   },
   {
     id: 'autoPromote',
     name: '② 自動昇格',
-    unlockText: '解放条件：全10色のバーを3回昇格',
+    unlockText: '解放条件：全10色のバーを1回昇格',
     desc: 'Lv.60で自動昇格します。①もONなら資金が許す限り一括昇格します。',
     rebirthPct: 25,
-    checkCondition: s => allBarsRankAtLeast(s.bars, 3),
+    checkCondition: s => allBarsRankAtLeast(s.bars, 1),
     checkUnlock: s => isAutoStageUnlocked(s, 'autoPromote')
   },
   {
     id: 'autoPoints',
     name: '③ 自動ポイント割り振り',
-    unlockText: '解放条件：全10色のバーを4回昇格',
+    unlockText: '解放条件：全10色のバーを2回昇格',
     desc: '虹ポイントを獲得すると、指定した方針（バランス／周期短縮／倍率上昇／昇格倍率）で自動強化します。',
     rebirthPct: 25,
-    checkCondition: s => allBarsRankAtLeast(s.bars, 4),
+    checkCondition: s => allBarsRankAtLeast(s.bars, 2),
     checkUnlock: s => isAutoStageUnlocked(s, 'autoPoints')
   },
   {
     id: 'autoRebirth',
     name: '④ 自動転生',
-    unlockText: '解放条件：全10色のバーを5回昇格',
+    unlockText: '解放条件：全10色のバーを3回昇格',
     desc: '転生可能かつ選択した判定条件を満たすと、自動で転生します。',
     rebirthPct: 30,
-    checkCondition: s => allBarsRankAtLeast(s.bars, 5),
+    checkCondition: s => allBarsRankAtLeast(s.bars, 3),
     checkUnlock: s => isAutoStageUnlocked(s, 'autoRebirth')
   }
 ];
@@ -1185,12 +1185,11 @@ function renderRoadmap(){
       : unlockedBarCount(state.bars) + ' / 10 色';
 
   const stage2Unlocked = autoCount >= 1;
-  const rank2DoneCount = state.bars.filter(b => (b.rank||0) >= 2).length;
   r2.classList.toggle('is-done', autoCount >= autoStages.length);
   r2.classList.toggle('is-active', stage2Unlocked && autoCount < autoStages.length);
   $('road-st-2').textContent = stage2Unlocked
     ? '覚醒 ' + autoCount + ' / ' + autoStages.length
-    : '①解放まで (' + rank2DoneCount + '/10)';
+    : '初回転生で①解放';
 
   const ascUnlocked = isAscensionUnlocked(state);
   const ascCnt = state.ascensionCount || 0;
@@ -1211,9 +1210,8 @@ function renderAutomation(){
   const bonusPct = Math.round((autoRebirthMultiplier(state) - 1) * 100);
   $('auto-rebirth-bonus').textContent = '転生報酬 +' + bonusPct + '%';
   const unlockedCnt = autoUnlockedCount(state);
-  const rank2DoneCount = state.bars.filter(b => (b.rank||0) >= 2).length;
   $('auto-summary').textContent = unlockedCnt === 0
-    ? '①は全10色のバーをそれぞれ2回昇格（現在 ' + rank2DoneCount + ' / 10 色達成）で解放され、②〜④も段階的に解放されます（最大 +' + (autoStages.reduce((a,b)=>a+b.rebirthPct,0)) + '% ボーナス）。'
+    ? '①は初回転生で解放され、②〜④は全10色の昇格回数に応じて段階的に解放されます（最大 +' + (autoStages.reduce((a,b)=>a+b.rebirthPct,0)) + '% ボーナス）。'
     : '覚醒段階 ' + unlockedCnt + ' / ' + autoStages.length + ' 解放中！解放段階に応じて転生時の獲得ポイントに +' + bonusPct + '% のボーナスが乗ります。';
 
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);

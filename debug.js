@@ -39,12 +39,12 @@ function debugPreset(id){
   if(!['fresh','rebirth','autoBar','autoPromote','allAuto','ascend'].includes(id))throw Error('不明なプリセット');
   state=fresh();
   if(id==='rebirth'){state.rebirthCount=1;state.totalPoints=2;state.unlockedMilestones=['unlock_5','unlock_10','rebirth_1'];}
-  const setups={autoBar:[7,2,60,1],autoPromote:[9,3,84,2],allAuto:[13,5,130,5]};
+  const setups={autoBar:[0,0,6,0],autoPromote:[1,1,30,0],allAuto:[8,3,80,3]};
   if(setups[id]){
     const [rb,rank,funds,minimum]=setups[id];state.rebirthCount=rb;state.totalPoints=rb*3;state.fundsLog=funds;
     state.bars.forEach((b,i)=>{b.rank=i===9?minimum:rank;b.level=60;b.stepsLog=rank*2+2;b.due=period(i);});
-    if(id==='autoBar')state.bars[9].rank=1;
-    if(id==='autoPromote')state.bars[9].rank=2;
+    if(id==='autoBar')state.bars.forEach(b=>b.level=5);
+    if(id==='autoPromote')state.bars[9].rank=0;
   }
   if(id==='ascend'){state.rebirthCount=13;state.ascensionCount=1;state.ascensionUnlocked=true;state.ascensionShards=1;state.unlockedAutoStages=autoStages.map(x=>x.id);state.unlockedMilestones=milestones.filter(m=>!['ascend_5','all_promo_10','funds_1e150'].includes(m.id)).map(m=>m.id);}
   evaluateMilestones(false);state.bars.forEach((b,i)=>{if(b.due!==null)b.due=state.time+period(i);});

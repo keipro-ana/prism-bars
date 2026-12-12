@@ -104,6 +104,10 @@ const result=vm.runInContext(`(() => {
       test('trial clear updates trial achievement only',()=>{prep();startPrismTrial('manual_resonance');state.fundsLog=trialTarget(getActiveTrialDef(),5);finishPrismTrial(false);return state.achievements.trials===5&&state.achievements.funds===0;});
       test('medal collection achievements',()=>{reset();for(const m of medals)state.medalCounts[m.id]=5;updateAchievements(false);return state.achievements.types===27&&state.achievements.medals===135&&state.achievements.collections===16;});
       test('achievement screen contains all names',()=>{reset();lastAchievementSig='';renderAchievements();return achievementDefs.every(d=>$('achievement-list').innerHTML.includes(d[1]));});
+      test('automation unlocks on first rebirth and persists',()=>{reset();if(autoUnlockedCount(state)!==0)return false;state.bars.forEach(b=>b.due=1);rebirth();return state.rebirthCount===1&&state.unlockedAutoStages.includes('autoBar')&&autoUnlockedCount(state)===1;});
+      test('automation rank thresholds all ten colors',()=>{reset();state.rebirthCount=1;for(let r=1;r<=3;r++){state.bars.forEach(b=>b.rank=r);state.bars[9].rank=r-1;if(autoUnlockedCount(state)!==r)return false;state.bars[9].rank=r;evaluateMilestones(false);if(autoUnlockedCount(state)!==r+1)return false;}state.bars.forEach(b=>b.rank=0);return autoUnlockedCount(state)===4;});
+      test('old save first rebirth unlock migration',()=>{reset();state.rebirthCount=1;const d=parseSaveData(state);return d.unlockedAutoStages.includes('autoBar');});
+      test('first rebirth automatic bar upgrade works',()=>{reset();state.rebirthCount=1;state.autoSettings.autoBar=true;state.fundsLog=10;runAutomation(50);return state.bars[0].level>0;});
       reset();render();return out;
     })()`,ctx);
 for(const [name,ok,err] of result) console.log(ok?'PASS':'FAIL',name,err||'');
