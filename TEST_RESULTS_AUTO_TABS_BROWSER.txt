@@ -1,0 +1,1 @@
+実ブラウザ試験: Chromium起動後、file URLへのアクセスがERR_BLOCKED_BY_ADMINISTRATORで拒否されたため未完了。

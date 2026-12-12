@@ -418,10 +418,11 @@ function autoNoticePending(s,kind){
   const n=cleanAutoNotice(s.autoNotice);
   return unlockedAutoNoticeIds(s).filter(id=>!n[kind].includes(id)&&!s.autoSettings?.[id]);
 }
-function markAutoNoticeSeen(s){
+const autoGroups={basic:['autoBar','autoPromote'],rebirth:['autoPoints','autoRebirth','autoSkill'],ascend:['autoAscend','autoAscSpend']};
+function markAutoNoticeSeen(s,group){
   if(activeTrial)return false;
   const n=cleanAutoNotice(s.autoNotice);
-  const next=[...new Set([...n.seen,...unlockedAutoNoticeIds(s)])];
+  const next=[...new Set([...n.seen,...unlockedAutoNoticeIds(s).filter(id=>!group||autoGroups[group]?.includes(id))])];
   if(next.length===n.seen.length)return false;
   s.autoNotice={...n,seen:next};return true;
 }
@@ -701,6 +702,14 @@ let state=load(), wallTime=Date.now(), purchaseMode="1", lastDrawItems=[];
 const modeButtons=Array.from(document.querySelectorAll("[data-mode]"));
 const panelButtons=Array.from(document.querySelectorAll("[data-panel]"));
 let ascSubtab='main';
+let autoSubtab='basic';
+function setAutoSubtab(tab){
+  autoSubtab=Object.hasOwn(autoGroups,tab)?tab:'basic';
+  for(const name of Object.keys(autoGroups))$('auto-tab-'+name).setAttribute('aria-pressed',String(name===autoSubtab));
+  renderAutomation();
+  renderMobileNavBadges();
+}
+for(const name of Object.keys(autoGroups))$('auto-tab-'+name).onclick=()=>setAutoSubtab(name);
 const ascMobileLayout=window.matchMedia('(max-width:600px) and (orientation:portrait)');
 function setAscSubtab(tab){
   ascSubtab=['main','research','trial','inherit'].includes(tab)?tab:'main';
@@ -720,7 +729,7 @@ panelButtons.forEach(button=>{
   button.onclick=()=>{
     $('game').dataset.mobilePanel=button.dataset.panel;
     panelButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
-    if(button.dataset.panel==='auto'&&markAutoNoticeSeen(state))save();
+    if(button.dataset.panel==='auto'&&markAutoNoticeSeen(state,autoSubtab))save();
     renderMobileNavBadges();
     if(typeof playSe==='function') playSe('click');
   };
@@ -1406,7 +1415,7 @@ function renderAutomation(){
   const autoAscUnlocked = ascBonuses(state).autoAscendUnlocked;
   const autoAscSpendUnlocked = isAutoAscSpendUnlocked(state);
   const sig = JSON.stringify([
-    autoStages.map(st => st.checkUnlock(state)),
+    autoSubtab, autoStages.map(st => st.checkUnlock(state)),
     cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts, rebirthDelayMs, normalizeRebirthConfig(cfg),
     autoAscUnlocked, cfg.autoAscend, cfg.pauseRebirthForAscend, ascendDelayMs,
     autoAscSpendUnlocked, cfg.autoAscSpend, cfg.ascSpendStrategy, state.ascensionCount>=1, cfg.autoSkill, cfg.skillStrategy, autoNoticePending(state,'ack')
@@ -1444,7 +1453,7 @@ function renderAutomation(){
       '<div class="auto-desc">' + st.desc + '</div>' +
       '<div class="auto-controls">' + controlHtml + '</div>' +
     '</div>';
-  }).join('');
+  });
 
   const ascOn = Boolean(cfg.autoAscend);
   const ascControlHtml = autoAscUnlocked
@@ -1484,7 +1493,8 @@ function renderAutomation(){
   const skillOpts=[['balanced','バランス'],...skillDefs.map(([id,n])=>[id,n+'優先'])].map(([id,n])=>'<option value="'+id+'"'+(cfg.skillStrategy===id?' selected':'')+'>'+n+'</option>').join('');
   const skillControls=skillUnlocked?'<button type="button" class="auto-toggle" data-auto-key="autoSkill" aria-pressed="'+Boolean(cfg.autoSkill)+'">自動割り振り '+(cfg.autoSkill?'ON':'OFF')+'</button><select class="auto-sub-select" data-auto-select="skillStrategy" aria-label="技能配分方針">'+skillOpts+'</select>':'<span class="auto-lock-tag">解放条件：初回虹彩昇華</span>';
   const skillCard='<div class="auto-item'+(skillUnlocked?' unlocked':'')+'"><div class="auto-top"><span class="auto-name">⑦ 転生技能自動割り振り'+autoNewHtml('autoSkill')+'</span><span class="bonus-chip">初回昇華</span></div><div class="auto-desc">所持SPで技能を自動強化します。優先技能を購入できない場合は他の技能を強化します。</div><div class="auto-controls">'+skillControls+'</div></div>';
-  list.innerHTML = stageCardsHtml + ascCardHtml + ascSpendCardHtml + skillCard;
+  const cards={basic:stageCardsHtml.slice(0,2).join(''),rebirth:stageCardsHtml.slice(2).join('')+skillCard,ascend:ascCardHtml+ascSpendCardHtml};
+  list.innerHTML=Object.keys(autoGroups).map(name=>'<div class="auto-pane" id="auto-pane-'+name+'"'+(name===autoSubtab?'':' hidden')+'>'+cards[name]+'</div>').join('');
 }
 
 $('auto-list').addEventListener('click', e => {
@@ -1766,7 +1776,9 @@ function isAutoActionReady(){
   return rebirthReady || ascendReady;
 }
 function renderMobileNavBadges(){
-  if($('game').dataset.mobilePanel==='auto'&&markAutoNoticeSeen(state))save();
+  if((!ascMobileLayout.matches||$('game').dataset.mobilePanel==='auto')&&markAutoNoticeSeen(state,autoSubtab))save();
+  const pendingAuto=autoNoticePending(state,'seen');
+  for(const name of Object.keys(autoGroups))$('auto-tab-'+name).classList.toggle('has-auto-new',pendingAuto.some(id=>autoGroups[name].includes(id)));
   const researchSig=researchChoices().join(',');
   if(!activeTrial&&ascSubtab==='research'&&(!ascMobileLayout.matches||$('game').dataset.mobilePanel==='ascend')&&state.research&&state.research.seen!==researchSig){state.research.seen=researchSig;save();}
   const newResearch=!activeTrial&&researchSig!==''&&state.research?.seen!==researchSig;
