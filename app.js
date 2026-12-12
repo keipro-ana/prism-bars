@@ -10,7 +10,7 @@ const key='prism-bars-v2';
 const gameSpeed=1.3;
 const maxLevel=60;
 const levelSpeedFactor=0.94;
-const levelCostGrowth=1.48;
+const levelCostGrowth=1.22;
 const promotionPeriodMultiplier=45;
 const minPromotionPeriodMultiplier=35;
 function getPromoMultiplier(s=state){
@@ -23,7 +23,7 @@ function getRankPeriod(s=state){
 function getMaxRank(){
   return 10000;
 }
-const valueLimit=1e290;
+const valueLimit=Number.MAX_VALUE;
 const rankCostExponent=14;
 const zeroLog=-Infinity;
 function addLogs(a,b){
@@ -267,7 +267,7 @@ function finishPrismTrial(aborted=false){
     : tr.name + ' 完了！達成ランク：【' + rank + '】' + rankUpText;
 }
 
-const ascensionUnlockLog = 100; // 資金 e+100 で虹彩昇華解放
+const ascensionUnlockLog = 100;
 const ascensionUpgrades = [
   {
     id: 'expResonance',
@@ -798,7 +798,7 @@ function advance(seconds, countCharge=true){
   const fundsGainLog=Math.log10(combinedFundsMul());
   const estimated=state.bars.reduce((sum,bar,i)=>bar.due===null?sum:sum+seconds/periods[i],0);
   if(estimated>4000){
-    const slices=256;
+    const slices=32;
     const dt=seconds/slices;
     for(let slice=0;slice<slices;slice++){
       const counts=state.bars.map((bar,i)=>{
@@ -820,21 +820,21 @@ function advance(seconds, countCharge=true){
       },zeroLog);
       state.fundsLog=addLogs(state.fundsLog,totalLog);
       state.runTime=(state.runTime||0)+dt;
-      recordStageMilestones(state.runTime);
       state.bars.forEach((bar,i)=>{if(counts[i]) addCycles(bar,counts[i]);});
     }
+    recordStageMilestones(state.runTime);
     evaluateMilestones(true);
     return;
   }
-  let consumed=0;
-  while(true){
+  let consumed=0, steps=0;
+  while(steps<4000){
     let first=0;
     for(let i=1;i<state.bars.length;i++){
       const due=state.bars[i].due;
       if(due!==null&&due<state.bars[first].due) first=i;
     }
     const bar=state.bars[first];
-    if(bar.due>seconds) break;
+    if(bar.due===null||bar.due>seconds) break;
     const stepDt=Math.max(0,bar.due-consumed);
     if(stepDt>0){
       state.runTime=(state.runTime||0)+stepDt;
@@ -842,9 +842,9 @@ function advance(seconds, countCharge=true){
     }
     const rewardLog=payoutLog()+fundsGainLog;
     state.fundsLog=addLogs(state.fundsLog,rewardLog);
-    recordStageMilestones(state.runTime);
     addCycles(bar,1);
     bar.due+=periods[first];
+    steps++;
   }
   const remDt=Math.max(0,seconds-consumed);
   if(remDt>0) state.runTime=(state.runTime||0)+remDt;
