@@ -8,14 +8,17 @@ for(const f of ['sound.js','medals.js','titles.js','app.js']) vm.runInContext(fs
 const result=vm.runInContext(`(() => {
       const out=[]; const test=(name,fn)=>{try{if(!fn())throw Error('assertion failed');out.push([name,true]);}catch(e){out.push([name,false,String(e)]);}};
       const reset=()=>{activeTrial=null;trialSnapshot=null;state=fresh();wallTime=Date.now();};
-      test('initial render',()=>document.getElementById('funds').textContent==='0.00');
+      test('RP growth square root',()=>{reset();for(const lv of [0,3,326,10000]){state.growthLevel=lv;if(Math.abs(10**growthMultiplierLog()-Math.sqrt(1+lv))>1e-10)return false;}return true;});
+      test('RP promotion bonus C',()=>{reset();state.rankBoostLevel=30;return Math.abs(rankMultiplier()-4.5)<1e-10;});
+      test('RP growth applies to actual increment',()=>{reset();const b=state.bars[0],before=incrementLog(b);state.growthLevel=99;return Math.abs(incrementLog(b)-before-1)<1e-10;});
+      test('initial render',()=>{reset();render();return document.getElementById('funds').textContent==='0.00';});
       test('basic production',()=>{reset();advance(2,false);return state.fundsLog===0 && state.bars[0].cycles===1;});
       test('log addition and subtraction',()=>Math.abs(addLogs(400,400)-400-Math.log10(2))<1e-10 && Math.abs(subtractLogs(addLogs(400,400),400)-400)<1e-10);
       test('old save migration',()=>{reset();let old=JSON.parse(JSON.stringify(state));old.cycleVersion=4;delete old.bars[0].stepsLog;old.bars[0].cycles=200;old.bars[0].bonusSteps=300;let restored=parseSaveData(old);return restored.cycleVersion===5&&Math.abs(restored.bars[0].stepsLog-Math.log10(500))<1e-12;});
       test('reject invalid points',()=>{reset();let old=JSON.parse(JSON.stringify(state));old.totalPoints=-1;return parseSaveData(old)===null;});
       test('reject overspent points',()=>{reset();let old=JSON.parse(JSON.stringify(state));old.growthLevel=20;return parseSaveData(old)===null;});
       test('rank limit',()=>{reset();state.bars[0].rank=getMaxRank();state.bars[0].level=60;return !canPromote(state.bars[0]);});
-      test('huge rank gain is finite',()=>{reset();state.bars[0].rank=10000;state.rankBoostLevel=30;addCycles(state.bars[0],1e100);return factorLog(state.bars[0])>10000 && Number.isFinite(factorLog(state.bars[0]));});
+      test('huge rank gain is finite',()=>{reset();state.bars[0].rank=10000;state.rankBoostLevel=30;addCycles(state.bars[0],1e100);return Math.abs(factorLog(state.bars[0])-(98+incrementLog(state.bars[0])))<1e-8 && Number.isFinite(factorLog(state.bars[0]));});
       test('period never zero',()=>{reset();state.ascUpgrades.promoRelax=10;state.bars[0].rank=10000;state.medalCounts.rumia=1000000;return Number.isFinite(period(0))&&period(0)>=minPeriod;});
       test('fast path exponent applied',()=>{const go=(lv)=>{reset();state.ascUpgrades={promoRelax:10,expResonance:lv};state.bars[0].rank=200;state.bars[0].due=period(0);advance(1,false);return state.fundsLog;};const a=go(0),b=go(10);return Number.isFinite(b)&&b>a+20;});
       test('manual and auto quote match',()=>{reset();state.ascensionCount=1;state.ascensionShards=10;startPrismTrial('gravity_prism');state.bars[0].rank=5;state.fundsLog=200;const a=quote(0,'max'),b=smartQuoteMax(0);return a.count===b.count&&a.costLog===b.costLog&&a.costLog>70;});

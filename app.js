@@ -188,7 +188,7 @@ const ascensionUpgrades = [
   {
     id: 'capBreaker',
     name: '③ 虹ポイント限界突破',
-    desc: '周期短縮・昇格倍率の上限を解放し、さらに倍率上昇(+0.01)を乗算強化します。',
+    desc: '周期短縮・昇格倍率の上限を解放し、さらに倍率上昇（平方根補正）を乗算強化します。',
     maxLv: 20,
     baseCost: 4,
     costMul: 1.8,
@@ -588,8 +588,9 @@ const combinedFundsLog=()=>medalBonuses(state).fundsLog+achievementFundsLog();
 const getSpeedCap=()=>speedCap+ascBonuses(state).extraSpeedCap;
 const getRankBoostCap=()=>rankBoostCap+ascBonuses(state).extraRankCap;
 const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul(),state);
-const rankMultiplier=()=>(baseRankMultiplier+state.rankBoostLevel*0.5+medalBonuses(state).rankBonus)*(getActiveTrialDef()?.rankBoostMul||1);
-const incrementLog=bar=>Math.log10(1+state.growthLevel)+combinedIncLog()+bar.rank*Math.log10(rankMultiplier());
+const rankMultiplier=()=>(baseRankMultiplier+state.rankBoostLevel*0.05+medalBonuses(state).rankBonus)*(getActiveTrialDef()?.rankBoostMul||1);
+const growthMultiplierLog=()=>0.5*Math.log10(1+state.growthLevel);
+const incrementLog=bar=>growthMultiplierLog()+combinedIncLog()+bar.rank*Math.log10(rankMultiplier());
 const canPromote=bar=>!getActiveTrialDef()?.noPromotion&&bar.due!==null&&bar.level===maxLevel&&bar.rank<getMaxRank();
 const spentPoints=()=>upgradeCostRange(0,state.growthLevel,5)+upgradeCostRange(0,state.speedLevel,3)+upgradeCostRange(0,state.rankBoostLevel,3);
 const points=()=>state.totalPoints-spentPoints();
@@ -1603,7 +1604,7 @@ function render(){
   setPointLv('growth-lv',state.growthLevel,'∞');
   setPointLv('speed-lv',state.speedLevel,getSpeedCap());
   setPointLv('rank-lv',state.rankBoostLevel,getRankBoostCap());
-  $('growth-effect').textContent=pointCost(gQ,false)+' · 現在は満タン1回につき +'+moneyLog(Math.log10(1+state.growthLevel)+combinedIncLog()-2);
+  $('growth-effect').textContent=pointCost(gQ,false)+' · 現在は満タン1回につき +'+moneyLog(growthMultiplierLog()+combinedIncLog()-2);
   $('speed-effect').textContent=pointCost(sQ,state.speedLevel>=getSpeedCap())+' · 現在の周期補正 ×'+(.95**state.speedLevel).toFixed(3);
   $('rank-effect').textContent=pointCost(rQ,state.rankBoostLevel>=getRankBoostCap())+' · 昇格1回あたり ×'+rankMultiplier().toFixed(2);
   $('point-growth').disabled=!gQ.count||points()<gQ.cost;
