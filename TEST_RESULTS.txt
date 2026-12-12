@@ -1,0 +1,22 @@
+PASS initial render 
+PASS basic production 
+PASS log addition and subtraction 
+PASS old save migration 
+PASS reject invalid points 
+PASS reject overspent points 
+PASS rank limit 
+PASS huge rank gain is finite 
+PASS period never zero 
+PASS fast path exponent applied 
+PASS manual and auto quote match 
+PASS trial fee persists after completion 
+PASS trial fee persists on abort and reload 
+PASS trial timeout simulation clamped 
+PASS auto ascension priority 
+PASS auto rebirth paused before ascension target 
+PASS offline medal charge cap 
+PASS large medal multipliers remain finite in log 
+PASS large point MAX purchase terminates 
+PASS v5 huge gain round trip 
+PASS medal list not rebuilt on idle render 
+21/21 passed

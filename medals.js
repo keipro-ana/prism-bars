@@ -43,22 +43,24 @@ function eligibleMedals(s=state){
 
 function medalBonuses(s){
   const counts=s.medalCounts||{};
+  let incLog=0, fundsLog=0, shardLog=0;
   let speedMul=1, incMul=1, fundsMul=1, costDisc=1, rankBonus=0, rebirthBonus=0, shardMul=1, expBonus=0, totalCount=0;
   for(const m of medals){
     const c=counts[m.id]||0;
     if(c>0){
       totalCount+=c;
       if(m.speedMul!==1) speedMul*=m.speedMul**c;
-      if(m.incMul!==1) incMul*=m.incMul**c;
-      if(m.fundsMul!==1) fundsMul*=m.fundsMul**c;
+      if(m.incMul!==1) incLog+=Math.log10(m.incMul)*c;
+      if(m.fundsMul!==1) fundsLog+=Math.log10(m.fundsMul)*c;
       if(m.costDisc!==1) costDisc=Math.max(0.25,costDisc*(m.costDisc**c));
       if(m.rankBonus) rankBonus+=m.rankBonus*c;
       if(m.rebirthBonus) rebirthBonus+=m.rebirthBonus*c;
-      if(m.shardMul && m.shardMul!==1) shardMul*=m.shardMul**c;
+      if(m.shardMul && m.shardMul!==1) shardLog+=Math.log10(m.shardMul)*c;
       if(m.expBonus) expBonus+=m.expBonus*c;
     }
   }
-  return { speedMul, incMul, fundsMul, costDisc, rankBonus, rebirthBonus, shardMul, expBonus, totalCount };
+  incMul=10**Math.min(308,incLog); fundsMul=10**Math.min(308,fundsLog); shardMul=10**Math.min(308,shardLog);
+  return { speedMul, incMul, fundsMul, incLog, fundsLog, shardLog, costDisc, rankBonus, rebirthBonus, shardMul, expBonus, totalCount };
 }
 
 function tickMedalCharge(dt, notify=true){
@@ -94,6 +96,7 @@ function rollSingleMedal(){
 }
 
 function drawMedals(times){
+  if(activeTrial) return [];
   const avail=state.medalTickets||0;
   const count=Math.min(times,avail);
   if(count<=0) return [];
@@ -102,7 +105,7 @@ function drawMedals(times){
   for(let k=0;k<count;k++){
     const m=rollSingleMedal();
     const prev=state.medalCounts[m.id]||0;
-    const next=prev+1;
+    const next=safeCurrency(prev+1);
     state.medalCounts[m.id]=next;
     results.push({ medal:m, count:next, isNew:prev===0 });
   }
@@ -117,6 +120,7 @@ function drawMedals(times){
   return results;
 }
 
+let lastMedalSig=null;
 function renderMedals(){
   const mb=medalBonuses(state);
   const tickets=state.medalTickets||0;
@@ -126,9 +130,12 @@ function renderMedals(){
   $('charge-stocks').textContent='抽選権：'+tickets+' / '+maxMedalTickets+' 回';
   $('charge-timer').textContent=full?'ストック満タン':'次のチャージまで '+formatTimer(chargeIntervalSec-charged);
   $('charge-fill').style.transform='scaleX('+(full?1:Math.min(1,charged/chargeIntervalSec))+')';
-  $('draw-1').disabled=tickets<1;
-  $('draw-all').disabled=tickets<2;
+  $('draw-1').disabled=Boolean(activeTrial)||tickets<1;
+  $('draw-all').disabled=Boolean(activeTrial)||tickets<2;
   $('draw-all-sub').textContent=tickets>=2?tickets+'回まとめて引く':'2回以上で有効';
+  const sig=JSON.stringify([state.medalCounts,state.rebirthCount>0,state.ascensionCount>0,lastDrawItems]);
+  if(sig===lastMedalSig) return;
+  lastMedalSig=sig;
   $('draw-result').innerHTML=lastDrawItems.map(item=>
     '<div class="draw-pill'+(item.isNew?' is-new':'')+'">'+
       '<span><span class="rarity-badge r-'+item.medal.rarity+'">'+item.medal.rarity+'</span><b>'+item.medal.name+'</b></span>'+
@@ -137,10 +144,10 @@ function renderMedals(){
   ).join('');
   const chips=[
     '<span class="bonus-chip">メダル周期 ×'+mb.speedMul.toFixed(3)+'</span>',
-    '<span class="bonus-chip">メダル加算 ×'+mb.incMul.toFixed(2)+'</span>',
-    '<span class="bonus-chip">メダル資金 ×'+mb.fundsMul.toFixed(2)+'</span>'
+    '<span class="bonus-chip">メダル加算 ×'+moneyLog(mb.incLog)+'</span>',
+    '<span class="bonus-chip">メダル資金 ×'+moneyLog(mb.fundsLog)+'</span>'
   ];
-  if(mb.shardMul>1) chips.push('<span class="bonus-chip">昇華結晶 ×'+mb.shardMul.toFixed(2)+'</span>');
+  if(mb.shardMul>1) chips.push('<span class="bonus-chip">昇華結晶 ×'+moneyLog(mb.shardLog)+'</span>');
   if(mb.expBonus>0) chips.push('<span class="bonus-chip">獲得指数 +'+mb.expBonus.toFixed(3)+'</span>');
   $('medal-bonus-strip').innerHTML=chips.join('');
   const counts=state.medalCounts||{};

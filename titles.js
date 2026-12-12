@@ -128,7 +128,11 @@ function evaluateMilestones(notify=true){
   }
 }
 
+let lastMilestoneSig=null;
 function renderMilestones(){
+  const sig=JSON.stringify([state.unlockedMilestones,state.unlockedAutoStages,state.ascensionCount,state.medalCounts,totalRanks(state.bars)]);
+  if(sig===lastMilestoneSig) return;
+  lastMilestoneSig=sig;
   const owned=new Set(state.unlockedMilestones||[]);
   const evo=evolutionTier(state);
   const bonus=milestoneBonuses(state);

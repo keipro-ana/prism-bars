@@ -6,6 +6,7 @@
   <title>虹彩計器</title>
   <link rel="stylesheet" href="style.css">
 </head>
+<body>
 <main id="game" data-mobile-panel="bars">
 <div class="trial-banner" id="trial-banner" hidden>
   <div class="trial-banner-main">
@@ -74,7 +75,7 @@
           <h3>試練のプリズム（制約チャレンジ）</h3>
           <span class="trial-spark-pill" id="trial-spark">輝き 0 · 周期 ×1.000</span>
         </div>
-        <p class="label" id="trial-info">昇華後に解放。昇華結晶を消費して特殊ルールの短期試練に挑み、達成ランクに応じて本編のバー周期短縮や獲得倍率を強化します（本編データは自動退避され安全に復帰します）。</p>
+        <p class="label" id="trial-info">昇華後に解放。昇華結晶を消費して特殊ルールの短期試練に挑み、達成ランクに応じて本編のバー周期短縮や獲得倍率を強化します（挑戦費用は中断・再読み込み時も消費されます。本編データは退避されます）。</p>
         <div id="trial-list"></div>
       </div>
     </section>
@@ -108,7 +109,7 @@
     </section>
     <section class="card medals-card" aria-label="虹メダル">
       <div class="between"><h2>虹メダル（東方）</h2><strong id="medal-total">0 枚</strong></div>
-      <p class="label">プレイ時間 5分ごとに抽選チャンス1回分チャージ（最大10回ストック）。</p>
+      <p class="label">経過時間 5分ごとに（オフライン最大1時間も対象）抽選チャンス1回分チャージ（最大10回ストック）。</p>
       <div class="charge-box">
         <div class="charge-top">
           <span id="charge-timer">次のチャージまで 05:00</span>
@@ -163,4 +164,5 @@
 <script src="medals.js"></script>
 <script src="titles.js"></script>
 <script src="app.js"></script>
+</body>
 </html>

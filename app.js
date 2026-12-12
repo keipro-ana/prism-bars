@@ -24,6 +24,10 @@ function getMaxRank(){
   return 10000;
 }
 const valueLimit=Number.MAX_VALUE;
+// Finite simulation floor: prevents zero periods and infinite event counts.
+const minPeriod=1e-200;
+const maxCurrency=Number.MAX_SAFE_INTEGER;
+const safeCurrency=n=>Math.min(maxCurrency,Math.max(0,Math.floor(n)));
 const rankCostExponent=14;
 const zeroLog=-Infinity;
 function addLogs(a,b){
@@ -189,14 +193,14 @@ function computeTrialRank(fundsLogVal, targetLogVal){
 }
 function startPrismTrial(trialId){
   if(activeTrial) return false;
-  if(!isAscensionUnlocked(state)) return false;
+  if(!isAscensionUnlocked(state) || !(state.ascensionCount>0)) return false;
   const tr = prismTrials.find(t => t.id === trialId);
   if(!tr) return false;
   const shards = state.ascensionShards || 0;
   if(shards < tr.cost) return false;
 
   trialSnapshot = {
-    state: JSON.parse(JSON.stringify(state)),
+    state: { ...JSON.parse(JSON.stringify(state)), ascensionShards: shards - tr.cost },
     wallTime
   };
   const preservedProg = cloneTrialProgress(state.trialProgress);
@@ -228,6 +232,8 @@ function startPrismTrial(trialId){
     disableAuto: tr.disableAuto
   };
   wallTime = Date.now();
+  trialSnapshot.wallTime = wallTime;
+  save(); // Commit the entry cost immediately, even if the page is closed.
   return true;
 }
 function finishPrismTrial(aborted=false){
@@ -254,10 +260,12 @@ function finishPrismTrial(aborted=false){
       gainedSpark = 1;
       rankUpText = '（再挑戦ボーナス 輝き +1）';
     }
-    restored.trialProgress.spark = (restored.trialProgress.spark || 0) + gainedSpark;
+    restored.trialProgress.spark = safeCurrency((restored.trialProgress.spark || 0) + gainedSpark);
   }
 
+  restored.fundsLog = restored.fundsLog === null ? zeroLog : restored.fundsLog;
   state = restored;
+  lastDrawItems=[];
   state.savedAt = Date.now();
   wallTime = Math.max(Date.now(), prevWall);
   if(!aborted && tr && typeof playSe === 'function') playSe('milestone');
@@ -331,13 +339,13 @@ function isAscensionUnlocked(s){
   return Boolean(s.ascensionUnlocked) || (s.ascensionCount || 0) > 0 || (s.ascensionShards || 0) > 0 || (Number.isFinite(s.fundsLog) && s.fundsLog >= ascensionUnlockLog);
 }
 function canAscend(s=state){
-  return isAscensionUnlocked(s) && Number.isFinite(s.fundsLog) && s.fundsLog >= ascensionUnlockLog;
+  return !activeTrial && isAscensionUnlocked(s) && Number.isFinite(s.fundsLog) && s.fundsLog >= ascensionUnlockLog;
 }
 function ascensionShardReward(s=state){
   if(!Number.isFinite(s.fundsLog) || s.fundsLog < ascensionUnlockLog) return 0;
   const over = s.fundsLog - ascensionUnlockLog;
   const mul = milestoneBonuses(s).shardMul * medalBonuses(s).shardMul;
-  return Math.max(1, Math.floor(((1 + over / 35) ** 1.15) * mul));
+  return Math.max(1, safeCurrency(((1 + over / 35) ** 1.15) * mul));
 }
 function ascBonuses(s=state){
   const u = (s && s.ascUpgrades) || {};
@@ -373,6 +381,7 @@ function defaultAutoSettings(){
     autoRebirth: false,
     rebirthTargetPoints: 5,
     autoAscend: false,
+    pauseRebirthForAscend: true,
     ascendTargetShards: 10,
     autoAscSpend: false,
     ascSpendStrategy: 'balanced',
@@ -405,13 +414,13 @@ function defaultStageReachedFlags(){
 
 function fresh(){
   return {
-    cycleVersion:4,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
+    cycleVersion:5,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
     totalPoints:0,growthLevel:0,speedLevel:0,rankBoostLevel:0,
     rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},autoAscSpendUnlocked:false,
     unlockedMilestones:[],unlockedAutoStages:[],stageHistory:defaultStageHistory(),stageReachedFlags:defaultStageReachedFlags(),
     medalTickets:0,medalChargeSec:0,medalCounts:{},autoSettings:defaultAutoSettings(),
     autoDelayTimers:{rebirthReadyMs:0,ascendReadyMs:0},
-    bars:defs.map(([, ,period],i)=>({level:0,rank:0,cycles:0,bonusSteps:0,due:i===0?period/gameSpeed:null}))
+    bars:defs.map(([, ,period],i)=>({level:0,rank:0,cycles:0,bonusSteps:0,stepsLog:null,due:i===0?period/gameSpeed:null}))
   };
 }
 function isUnlocked(bars,i){
@@ -425,14 +434,12 @@ function unlockedBarCount(bars){
   return bars.filter((_,i)=>bars[i].due!==null).length;
 }
 function barPeriod(i,level,speedLevel,rank,extraSpeedMul=1,s=state){
-  return (defs[i][2]*(levelSpeedFactor**level)*(.95**speedLevel)*(getRankPeriod(s)**rank)*extraSpeedMul)/gameSpeed;
+  const log = Math.log10(defs[i][2]/gameSpeed) + level*Math.log10(levelSpeedFactor) + speedLevel*Math.log10(.95) + rank*Math.log10(getRankPeriod(s)) + Math.log10(extraSpeedMul);
+  return 10**Math.max(Math.log10(minPeriod),Math.min(300,log));
 }
 function upgradeCostRange(currentLv,count,scaleStep){
-  let total=0;
-  for(let k=0;k<count;k++){
-    total+=1+Math.floor((currentLv+k)/scaleStep);
-  }
-  return total;
+  const prefix=n=>{ const q=Math.floor(n/scaleStep), rem=n%scaleStep; return scaleStep*q*(q+1)/2+rem*(q+1); };
+  return prefix(currentLv+count)-prefix(currentLv);
 }
 function parseSaveData(rawInput){
   try{
@@ -451,7 +458,7 @@ function parseSaveData(rawInput){
       data.rankBoostLevel ??= 0;
       data.rebirthCount = Number.isSafeInteger(data.rebirthCount)&&data.rebirthCount>=0?data.rebirthCount:0;
       data.unlockedMilestones = Array.isArray(data.unlockedMilestones)
-        ? data.unlockedMilestones.filter(id=>milestones.some(m=>m.id===id))
+        ? Array.from(new Set(data.unlockedMilestones.filter(id=>milestones.some(m=>m.id===id))))
         : [];
       data.unlockedAutoStages = Array.isArray(data.unlockedAutoStages)
         ? Array.from(new Set(data.unlockedAutoStages.map(id=>id==='smartBulk'?'autoBar':id).filter(id=>autoStages.some(st=>st.id===id))))
@@ -527,6 +534,7 @@ function parseSaveData(rawInput){
         autoRebirth: Boolean(rawAuto.autoRebirth),
         rebirthTargetPoints: targetPts,
         autoAscend: Boolean(rawAuto.autoAscend),
+        pauseRebirthForAscend: rawAuto.pauseRebirthForAscend!==false,
         ascendTargetShards: Number.isSafeInteger(rawAuto.ascendTargetShards)&&rawAuto.ascendTargetShards>=1 ? rawAuto.ascendTargetShards : 10,
         autoAscSpend: Boolean(rawAuto.autoAscSpend),
         ascSpendStrategy: ['balanced','exp','rank','cap','point','chrono','promo'].includes(rawAuto.ascSpendStrategy) ? rawAuto.ascSpendStrategy : 'balanced',
@@ -541,14 +549,21 @@ function parseSaveData(rawInput){
       const curSpeedCap = speedCap + ascBonuses(data).extraSpeedCap;
       const curRankCap = rankBoostCap + ascBonuses(data).extraRankCap;
       const dataMaxRank = getMaxRank();
-      if(!Number.isSafeInteger(data.totalPoints)||data.totalPoints<0) return fresh();
+      if(!Number.isSafeInteger(data.totalPoints)||data.totalPoints<0) return null;
       if(![data.growthLevel,data.speedLevel,data.rankBoostLevel].every(n=>Number.isSafeInteger(n)&&n>=0) ||
-         data.speedLevel>curSpeedCap||data.rankBoostLevel>curRankCap) return fresh();
+         data.speedLevel>curSpeedCap||data.rankBoostLevel>curRankCap) return null;
       const spent=upgradeCostRange(0,data.growthLevel,5)+upgradeCostRange(0,data.speedLevel,3)+upgradeCostRange(0,data.rankBoostLevel,3);
-      if(spent>data.totalPoints) return fresh();
+      if(spent>data.totalPoints) return null;
       data.bars.forEach((bar,i)=>{
-        bar.rank=Number.isInteger(bar.rank)&&bar.rank>=0&&bar.rank<=dataMaxRank?bar.rank:0;
+        bar.rank=bar.rank??0;
+        if(!Number.isSafeInteger(bar.rank)||bar.rank<0) throw new Error('Invalid rank');
+        bar.rank=Math.min(dataMaxRank,bar.rank);
         bar.bonusSteps=Number.isFinite(bar.bonusSteps)&&bar.bonusSteps>=0?bar.bonusSteps:0;
+        if(data.cycleVersion>=5 && bar.stepsLog!==null && !Number.isFinite(bar.stepsLog)) throw new Error('Invalid stepsLog');
+        if(!Number.isFinite(bar.stepsLog)){
+          const log=addLogs(Math.log10(bar.cycles),Math.log10(bar.bonusSteps));
+          bar.stepsLog=log===zeroLog?null:log;
+        }
         if(!isUnlocked(data.bars,i)) bar.due=null;
         else if(bar.due===null) bar.due=data.time+barPeriod(i,bar.level,data.speedLevel,bar.rank,1,data);
       });
@@ -563,14 +578,23 @@ function parseSaveData(rawInput){
         }
       }
       data.trialProgress=cloneTrialProgress(data.trialProgress);
-      data.cycleVersion=4;
+      data.cycleVersion=5;
       return data;
     }
   }catch{}
   return null;
 }
 function load(){
-  return parseSaveData(localStorage.getItem(key)) || fresh();
+  try {
+    const raw=localStorage.getItem(key);
+    const parsed=parseSaveData(raw);
+    if(raw && !parsed){
+      // Preserve rejected local saves rather than silently overwriting the only copy.
+      localStorage.setItem(key+'-rejected-'+Date.now(),raw);
+      window.alert?.('セーブデータを読み込めませんでした。元データをローカルストレージに退避しました。');
+    }
+    return parsed || fresh();
+  } catch { return fresh(); }
 }
 let state=load(), wallTime=Date.now(), purchaseMode="1", lastDrawItems=[];
 const modeButtons=Array.from(document.querySelectorAll("[data-mode]"));
@@ -584,17 +608,19 @@ panelButtons.forEach(button=>{
 });
 const pointModeButtons=Array.from(document.querySelectorAll("[data-point-mode]"));
 let pointMode='1';
-const factor=bar=>bar.due===null?1:1+(bar.cycles+bar.bonusSteps)/100;
-const payoutLog=()=>state.bars.reduce((sum,bar)=>sum+Math.log10(factor(bar)),0)*(ascBonuses(state).expMul+milestoneBonuses(state).expBonus+medalBonuses(state).expBonus+trialBonuses(state).expBonus);
+const stepsLog=bar=>bar.stepsLog===null||bar.stepsLog===undefined?zeroLog:bar.stepsLog;
+const factorLog=bar=>bar.due===null?0:addLogs(0,stepsLog(bar)-2);
+const payoutExponent=()=>ascBonuses(state).expMul+milestoneBonuses(state).expBonus+medalBonuses(state).expBonus+trialBonuses(state).expBonus;
+const payoutLog=()=>state.bars.reduce((sum,bar)=>sum+factorLog(bar),0)*payoutExponent();
 const combinedSpeedMul=()=>milestoneBonuses(state).speedMul*medalBonuses(state).speedMul*ascBonuses(state).speedMul*trialBonuses(state).speedMul;
-const combinedIncMul=()=>milestoneBonuses(state).incMul*medalBonuses(state).incMul*ascBonuses(state).growthMul;
-const combinedFundsMul=()=>medalBonuses(state).fundsMul;
+const combinedIncLog=()=>Math.log10(milestoneBonuses(state).incMul)+medalBonuses(state).incLog+Math.log10(ascBonuses(state).growthMul);
+const combinedFundsLog=()=>medalBonuses(state).fundsLog;
 const getSpeedCap=()=>speedCap+ascBonuses(state).extraSpeedCap;
 const getRankBoostCap=()=>rankBoostCap+ascBonuses(state).extraRankCap;
 const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul(),state);
 const rankMultiplier=()=>(2+state.rankBoostLevel*0.5+medalBonuses(state).rankBonus)*(getActiveTrialDef()?.rankBoostMul||1);
-const increment=bar=>Math.min(valueLimit,(1+state.growthLevel)*combinedIncMul()*(rankMultiplier()**bar.rank));
-const canPromote=bar=>bar.due!==null&&bar.level===maxLevel;
+const incrementLog=bar=>Math.log10(1+state.growthLevel)+combinedIncLog()+bar.rank*Math.log10(rankMultiplier());
+const canPromote=bar=>bar.due!==null&&bar.level===maxLevel&&bar.rank<getMaxRank();
 const spentPoints=()=>upgradeCostRange(0,state.growthLevel,5)+upgradeCostRange(0,state.speedLevel,3)+upgradeCostRange(0,state.rankBoostLevel,3);
 const points=()=>state.totalPoints-spentPoints();
 const canRebirth=()=>state.bars.at(-1).due!==null;
@@ -603,7 +629,7 @@ const baseRebirthReward=()=>{
   const scaledGain=Math.floor(logVal/5)+Math.floor((logVal**1.35)/25);
   return 1+scaledGain+milestoneBonuses(state).rebirthBonus+medalBonuses(state).rebirthBonus;
 };
-const rebirthReward=()=>Math.max(1,Math.floor(baseRebirthReward()*autoRebirthMultiplier(state)*ascBonuses(state).pointMul));
+const rebirthReward=()=>Math.max(1,safeCurrency(baseRebirthReward()*autoRebirthMultiplier(state)*ascBonuses(state).pointMul));
 
 function showToast(title,sub){
   const area=$('toast-area');
@@ -638,7 +664,7 @@ function rebirth(){
   const nextRebirthCount=(rebirthCount||0)+1;
   state={
     ...fresh(),
-    totalPoints:totalPoints+reward,
+    totalPoints:safeCurrency(totalPoints+reward),
     growthLevel,speedLevel,rankBoostLevel,
     rebirthCount:nextRebirthCount,
     ascensionUnlocked:Boolean(ascensionUnlocked),
@@ -669,7 +695,7 @@ function performAscension(){
     rebirthCount:rebirthCount||0,
     ascensionUnlocked:true,
     ascensionCount:(ascensionCount||0)+1,
-    ascensionShards:(ascensionShards||0)+shards,
+    ascensionShards:safeCurrency((ascensionShards||0)+shards),
     ascUpgrades:{...(ascUpgrades||{})},
     autoAscSpendUnlocked:Boolean(autoAscSpendUnlocked),
     unlockedMilestones:[...(unlockedMilestones||[])],
@@ -688,7 +714,7 @@ function performAscension(){
 }
 function buyAscUpgrade(id){
   const up=ascensionUpgrades.find(u=>u.id===id);
-  if(!up) return false;
+  if(!up || activeTrial) return false;
   const cur=(state.ascUpgrades&&state.ascUpgrades[id])||0;
   if(cur>=up.maxLv) return false;
   const cost=ascUpgradeCost(up,cur);
@@ -716,14 +742,12 @@ function pointQuote(kind){
   if(room<=0) return {count:0,cost:0};
   const avail=points();
   if(pointMode==='max'){
-    let count=0, cost=0;
-    while(count<room){
-      const nextCost=1+Math.floor((currentLv+count)/scaleStep);
-      if(cost+nextCost>avail) break;
-      cost+=nextCost;
-      count++;
+    let lo=0, hi=Math.min(room,avail);
+    while(lo<hi){
+      const mid=lo+Math.ceil((hi-lo)/2);
+      if(upgradeCostRange(currentLv,mid,scaleStep)<=avail) lo=mid; else hi=mid-1;
     }
-    return {count,cost};
+    return {count:lo,cost:upgradeCostRange(currentLv,lo,scaleStep)};
   }
   const count=Math.min(room,Number(pointMode));
   const cost=upgradeCostRange(currentLv,count,scaleStep);
@@ -743,24 +767,26 @@ function spendPoint(kind){
   }
   return count;
 }
-function quote(i){
+function quote(i,mode=purchaseMode){
   const bar=state.bars[i];
   if(bar.due===null||bar.level===maxLevel) return {count:0,costLog:zeroLog};
   const available=maxLevel-bar.level;
-  const count=purchaseMode==='max'?available:Math.min(available,Number(purchaseMode));
+  const count=mode==='max'?available:Math.min(available,Number(mode));
   const rankCostLog=bar.rank*(ascBonuses(state).rankCostExp+(getActiveTrialDef()?.rankCostAdd||0))+Math.log10(medalBonuses(state).costDisc);
   let baseTotal=0, costLog=zeroLog;
   for(let offset=0;offset<count;offset++){
     baseTotal+=Math.ceil(defs[i][3]*(levelCostGrowth**(bar.level+offset)));
     const nextLog=rankCostLog+Math.log10(baseTotal);
-    if(purchaseMode==='max'&&nextLog>state.fundsLog) return {count:offset,costLog:offset?costLog:nextLog};
+    if(mode==='max'&&nextLog>state.fundsLog) return {count:offset,costLog:offset?costLog:nextLog};
     costLog=nextLog;
   }
   return {count,costLog};
 }
-function addCycles(bar,count){
+function addCycles(bar,count,incLog=incrementLog(bar)){
   bar.cycles=Math.min(valueLimit,bar.cycles+count);
-  bar.bonusSteps=Math.min(valueLimit,bar.bonusSteps+count*(increment(bar)-1));
+  bar.stepsLog=addLogs(stepsLog(bar),Math.log10(count)+incLog);
+  // Legacy fields remain finite; stepsLog is authoritative in version 5.
+  bar.bonusSteps=Math.min(valueLimit,Math.max(0,10**Math.min(Math.log10(valueLimit),bar.stepsLog)-bar.cycles));
 }
 function recordStageMilestones(atRunTime){
   if(!state.stageHistory || typeof state.stageHistory !== 'object'){
@@ -789,15 +815,19 @@ function recordStageMilestones(atRunTime){
   }
 }
 function advance(seconds, countCharge=true){
+  if(!Number.isFinite(seconds)||seconds<=0) return;
   if(countCharge && seconds>0){
     tickMedalCharge(seconds,true);
   }
   for(const bar of state.bars) if(bar.due!==null) bar.due-=state.time;
   state.time=0;
   const periods=state.bars.map((_,i)=>period(i));
-  const fundsGainLog=Math.log10(combinedFundsMul());
-  const estimated=state.bars.reduce((sum,bar,i)=>bar.due===null?sum:sum+seconds/periods[i],0);
-  if(estimated>4000){
+  state.bars.forEach((bar,i)=>{if(bar.due!==null) bar.due=Math.max(0,Math.min(bar.due,periods[i]));});
+  const fundsGainLog=combinedFundsLog();
+  const exponent=payoutExponent();
+  const increments=state.bars.map(incrementLog);
+  const estimated=state.bars.reduce((sum,bar,i)=>bar.due===null?sum:sum+(bar.due>seconds?0:1+Math.floor((seconds-bar.due)/periods[i])),0);
+  if(estimated>3900){
     const slices=32;
     const dt=seconds/slices;
     for(let slice=0;slice<slices;slice++){
@@ -810,17 +840,17 @@ function advance(seconds, countCharge=true){
         return count;
       });
       const averageLog=state.bars.map((bar,i)=>
-        addLogs(Math.log10(factor(bar)),Math.log10(counts[i])+Math.log10(increment(bar))-Math.log10(200)));
+        addLogs(factorLog(bar),Math.log10(counts[i])+increments[i]-Math.log10(200)));
       const totalLog=counts.reduce((sum,count,i)=>{
         if(!count) return sum;
-        const ownBeforeLog=addLogs(Math.log10(factor(state.bars[i])),
-          Math.log10(count-1)+Math.log10(increment(state.bars[i]))-Math.log10(200));
-        const rewardLog=averageLog.reduce((productLog,value,j)=>productLog+(i===j?ownBeforeLog:value),Math.log10(count))+fundsGainLog;
+        const ownBeforeLog=addLogs(factorLog(state.bars[i]),
+          Math.log10(count-1)+increments[i]-Math.log10(200));
+        const rewardLog=averageLog.reduce((productLog,value,j)=>productLog+(i===j?ownBeforeLog:value),0)*exponent+Math.log10(count)+fundsGainLog;
         return addLogs(sum,rewardLog);
       },zeroLog);
       state.fundsLog=addLogs(state.fundsLog,totalLog);
       state.runTime=(state.runTime||0)+dt;
-      state.bars.forEach((bar,i)=>{if(counts[i]) addCycles(bar,counts[i]);});
+      state.bars.forEach((bar,i)=>{if(counts[i]) addCycles(bar,counts[i],increments[i]);});
     }
     recordStageMilestones(state.runTime);
     evaluateMilestones(true);
@@ -840,24 +870,23 @@ function advance(seconds, countCharge=true){
       state.runTime=(state.runTime||0)+stepDt;
       consumed=bar.due;
     }
-    const rewardLog=payoutLog()+fundsGainLog;
+    const rewardLog=state.bars.reduce((sum,b)=>sum+factorLog(b),0)*exponent+fundsGainLog;
     state.fundsLog=addLogs(state.fundsLog,rewardLog);
-    addCycles(bar,1);
+    addCycles(bar,1,increments[first]);
     bar.due+=periods[first];
     steps++;
   }
   const remDt=Math.max(0,seconds-consumed);
   if(remDt>0) state.runTime=(state.runTime||0)+remDt;
-  for(const bar of state.bars) if(bar.due!==null) bar.due-=seconds;
+  for(const bar of state.bars) if(bar.due!==null) bar.due=Math.max(0,bar.due-seconds);
   recordStageMilestones(state.runTime);
   evaluateMilestones(true);
 }
 function sync(){
   const now=Date.now();
   const dt=Math.min(maxOffline,Math.max(0,(now-wallTime)/1000));
-  const activeDt=dt<=5?dt:0;
-  advance(dt,false);
-  if(activeDt>0) tickMedalCharge(activeDt,true);
+  const simulatedDt=activeTrial?Math.min(dt,activeTrial.remaining):dt;
+  advance(simulatedDt,!activeTrial);
   if(activeTrial){
     activeTrial.remaining = Math.max(0, activeTrial.remaining - Math.max(0, dt));
     if(activeTrial.remaining <= 0){
@@ -873,9 +902,10 @@ function sync(){
 function upgrade(i){
   const bar=state.bars[i], {count,costLog}=quote(i);
   if(canPromote(bar)){
-    bar.due=state.time+(bar.due-state.time)*ascBonuses(state).promoMul;
+    const fraction=Math.max(0,Math.min(1,(bar.due-state.time)/period(i)));
     bar.rank++;
     bar.level=0;
+    bar.due=state.time+fraction*period(i);
     evaluateMilestones(true);
     return 1;
   }
@@ -903,20 +933,7 @@ function applyBarPurchase(i){
   }
   return purchased;
 }
-function smartQuoteMax(i){
-  const bar=state.bars[i];
-  if(bar.due===null||bar.level===maxLevel) return {count:0,costLog:zeroLog};
-  const available=maxLevel-bar.level;
-  const rankCostLog=bar.rank*ascBonuses(state).rankCostExp+Math.log10(medalBonuses(state).costDisc);
-  let baseTotal=0, costLog=zeroLog;
-  for(let offset=0;offset<available;offset++){
-    baseTotal+=Math.ceil(defs[i][3]*(levelCostGrowth**(bar.level+offset)));
-    const nextLog=rankCostLog+Math.log10(baseTotal);
-    if(nextLog>state.fundsLog) return {count:offset,costLog:offset?costLog:nextLog};
-    costLog=nextLog;
-  }
-  return {count:available,costLog};
-}
+function smartQuoteMax(i){ return quote(i,'max'); }
 function buyAll(){
   for(let i=0;i<defs.length;i++){
     if(!canPromote(state.bars[i])) applyBarPurchase(i);
@@ -1003,7 +1020,9 @@ function runAutomation(dtMs=0){
       guard++;
     }
   }
-  const canAutoRebirth = autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth();
+  const prioritizeAscend = !activeTrial && ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && cfg.pauseRebirthForAscend;
+  const ascendReadyNow = !activeTrial && ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state) && ascensionShardReward(state)>=Math.max(1,Number(cfg.ascendTargetShards)||10);
+  const canAutoRebirth = !prioritizeAscend && !ascendReadyNow && autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth();
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
   const rebirthMet = canAutoRebirth && rebirthReward() >= targetPts;
   if(rebirthMet){
@@ -1035,7 +1054,7 @@ function runAutomation(dtMs=0){
   } else {
     timers.ascendReadyMs = 0;
   }
-  if(isAutoAscSpendUnlocked(state) && cfg.autoAscSpend){
+  if(!activeTrial && isAutoAscSpendUnlocked(state) && cfg.autoAscSpend){
     let spentAny = false;
     let guard = 0;
     while(guard < 100){
@@ -1053,8 +1072,8 @@ function save(){
     if(activeTrial && trialSnapshot){
       const baseToSave = {
         ...JSON.parse(JSON.stringify(trialSnapshot.state)),
-        trialProgress: cloneTrialProgress(state.trialProgress),
-        savedAt: trialSnapshot.wallTime || wallTime
+        trialProgress: cloneTrialProgress(trialSnapshot.state.trialProgress),
+        savedAt: Date.now()
       };
       localStorage.setItem(key, JSON.stringify(baseToSave));
       return;
@@ -1064,6 +1083,8 @@ function save(){
   }catch{}
 }
 function moneyLog(value){
+  if(value===zeroLog) return money(0);
+  if(!Number.isFinite(value)) return '計算範囲外';
   if(value<3) return money(10**value);
   let exponent=Math.floor(value);
   let mantissa=(10**(value-exponent)).toFixed(3);
@@ -1185,7 +1206,7 @@ function renderAutomation(){
   const sig = JSON.stringify([
     autoStages.map(st => st.checkUnlock(state)),
     cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts, rebirthDelayMs,
-    autoAscUnlocked, cfg.autoAscend, targetShards, ascendDelayMs,
+    autoAscUnlocked, cfg.autoAscend, cfg.pauseRebirthForAscend, targetShards, ascendDelayMs,
     autoAscSpendUnlocked, cfg.autoAscSpend, cfg.ascSpendStrategy
   ]);
   if(sig === lastAutoSig) return;
@@ -1228,6 +1249,7 @@ function renderAutomation(){
   const ascOn = Boolean(cfg.autoAscend);
   const ascControlHtml = autoAscUnlocked
     ? '<button type="button" class="auto-toggle" data-auto-key="autoAscend" aria-pressed="' + ascOn + '">' + (ascOn ? '自動昇華 ON' : '自動昇華 OFF') + '</button>' +
+      '<button type="button" class="auto-toggle" data-auto-key="pauseRebirthForAscend" aria-pressed="' + Boolean(cfg.pauseRebirthForAscend) + '">昇華優先 ' + (cfg.pauseRebirthForAscend?'ON':'OFF') + '</button>' +
       '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="ascendTargetShards" min="1" step="1" value="' + targetShards + '" aria-label="自動昇華の目標結晶"> 結晶以上で</label>' +
       '<label class="auto-target-wrap"><input type="number" class="auto-num-input" data-auto-num="autoAscendDelayMs" min="0" step="50" value="' + ascendDelayMs + '" aria-label="自動昇華の待機ミリ秒"> ms待機して昇華</label>'
     : '<span class="auto-lock-tag">解放条件：昇華強化「⑤ クロノ・オーバードライブ」Lv.3</span>';
@@ -1285,7 +1307,7 @@ $('auto-list').addEventListener('change', e => {
     const isDelay = k === 'autoRebirthDelayMs' || k === 'autoAscendDelayMs';
     const minVal = isDelay ? 0 : 1;
     const rawNum = Number(inp.value);
-    const val = Math.max(minVal, Math.floor(Number.isFinite(rawNum) ? rawNum : minVal));
+    const val = Math.max(minVal, safeCurrency(Number.isFinite(rawNum) ? rawNum : minVal));
     inp.value = String(val);
     state.autoSettings[k] = val;
     if(k === 'autoRebirthDelayMs') getAutoTimers().rebirthReadyMs = 0;
@@ -1428,8 +1450,8 @@ function renderAscension(){
       ? '虹彩昇華を実行して +' + amount(reward) + ' 結晶'
       : '資金 e+100 以上で昇華可能（現在 ' + moneyLog(state.fundsLog) + '）';
 
-  renderTrialSection(unlocked, shards);
-  const sig = JSON.stringify([unlocked, shards, state.ascUpgrades || {}]);
+  renderTrialSection(unlocked && count>0, shards);
+  const sig = JSON.stringify([unlocked, shards, state.ascUpgrades || {}, Boolean(activeTrial)]);
   if(sig === lastAscSig) return;
   lastAscSig = sig;
 
@@ -1442,7 +1464,7 @@ function renderAscension(){
     const lv = (state.ascUpgrades && state.ascUpgrades[up.id]) || 0;
     const maxed = lv >= up.maxLv;
     const cost = maxed ? 0 : ascUpgradeCost(up, lv);
-    const affordable = !maxed && shards >= cost;
+    const affordable = !activeTrial && !maxed && shards >= cost;
     return '<div class="asc-item">' +
       '<div class="asc-top"><span class="asc-name">' + up.name + '</span><span class="asc-lv">Lv. ' + lv + ' / ' + up.maxLv + '</span></div>' +
       '<div class="asc-desc">' + up.desc + '</div>' +
@@ -1568,9 +1590,9 @@ function render(){
   renderMedals();
   renderMobileNavBadges();
   $('funds').textContent=moneyLog(state.fundsLog);
-  $('payout').textContent=moneyLog(payoutLog()+Math.log10(combinedFundsMul()));
+  $('payout').textContent=moneyLog(payoutLog()+combinedFundsLog());
   $('points').textContent=amount(points())+' pt';
-  $('point-info').textContent=canRebirth()?'資金が10万倍になるごとに転生報酬が1 pt増えます。':
+  $('point-info').textContent=canRebirth()?'資金の指数・称号・メダル・自動化に応じて転生報酬が増加します。':
     '全10色を解放すると転生できます。';
   $('rebirth').disabled=!canRebirth();
   $('rebirth').textContent=canRebirth()?'転生で +'+rebirthReward()+' pt':'転生（虹バー解放で有効）';
@@ -1585,7 +1607,7 @@ function render(){
   setPointLv('growth-lv',state.growthLevel,'∞');
   setPointLv('speed-lv',state.speedLevel,getSpeedCap());
   setPointLv('rank-lv',state.rankBoostLevel,getRankBoostCap());
-  $('growth-effect').textContent=pointCost(gQ,false)+' · 現在は満タン1回につき +'+money((1+state.growthLevel)*combinedIncMul()/100);
+  $('growth-effect').textContent=pointCost(gQ,false)+' · 現在は満タン1回につき +'+moneyLog(Math.log10(1+state.growthLevel)+combinedIncLog()-2);
   $('speed-effect').textContent=pointCost(sQ,state.speedLevel>=getSpeedCap())+' · 現在の周期補正 ×'+(.95**state.speedLevel).toFixed(3);
   $('rank-effect').textContent=pointCost(rQ,state.rankBoostLevel>=getRankBoostCap())+' · 昇格1回あたり ×'+rankMultiplier().toFixed(2);
   $('point-growth').disabled=!gQ.count||points()<gQ.cost;
@@ -1599,7 +1621,7 @@ function render(){
     const duration=period(i);
     const locked=bar.due===null;
     const remaining=locked?duration:Math.max(0,bar.due-state.time);
-    const multiplier=money(factor(bar));
+    const multiplier=moneyLog(factorLog(bar));
     const rapid=!locked&&duration<=.1;
     const row=$('row'+i);
     row.classList.toggle('locked',locked);
@@ -1608,10 +1630,10 @@ function render(){
       effect($('meter'+i),[{outline:'1px solid var(--tone)',filter:'brightness(1.7)'},{outline:'1px solid transparent',filter:'brightness(1)'}],320);
     }
     seenCycles[i]=bar.cycles;
-    const fill=locked?0:rapid?1:Math.max(0,1-remaining/duration);
+    const fill=locked?0:rapid?1:Math.max(0,Math.min(1,1-remaining/duration));
     $('fill'+i).style.transform='scaleX('+fill+')';
     $('lv'+i).textContent=locked?'未解放':(bar.rank?'昇格 '+bar.rank+' · ':'')+'Lv. '+bar.level;
-    $('time'+i).textContent=locked?'バー'+defs[i-1][0]+' Lv. '+unlockLevel+' で解放':'周期 '+(duration<.1?duration.toExponential(2):duration.toFixed(2))+' 秒 · 満タン +'+money(increment(bar)/100);
+    $('time'+i).textContent=locked?'バー'+defs[i-1][0]+' Lv. '+unlockLevel+' で解放':'周期 '+(duration<.1?duration.toExponential(2):duration.toFixed(2))+' 秒 · 満タン +'+moneyLog(incrementLog(bar)-2);
     $('row'+i).title=$('time'+i).textContent;
     $('mul'+i).textContent='×'+multiplier;
     $('factor'+i).textContent=multiplier;
@@ -1787,6 +1809,7 @@ $('reset').onclick=()=>{
     okText:'初期化する',
     danger:true,
     onConfirm:()=>{
+      activeTrial=null; trialSnapshot=null;
       state=fresh();
       lastDrawItems=[];
       wallTime=state.savedAt;
@@ -1824,7 +1847,7 @@ $('trial-abort-btn')?.addEventListener('click', () => {
 
 if(typeof bindSoundControls==='function') bindSoundControls();
 bindMedalEvents();
-advance(Math.min(maxOffline,Math.max(0,(wallTime-state.savedAt)/1000)),false);
+advance(Math.min(maxOffline,Math.max(0,(wallTime-state.savedAt)/1000)),true);
 save();
 render();
 setInterval(()=>{sync();render();},50);
