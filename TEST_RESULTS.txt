@@ -9,8 +9,8 @@ PASS huge rank gain is finite
 PASS period never zero 
 PASS fast path exponent applied 
 PASS manual and auto quote match 
-PASS trial fee persists after completion 
-PASS trial fee persists on abort and reload 
+PASS trial free after completion 
+PASS trial free on abort and reload 
 PASS trial timeout simulation clamped 
 PASS auto ascension priority 
 PASS auto rebirth paused before ascension target 
@@ -32,7 +32,40 @@ PASS insufficient funds leaves state intact
 PASS B base promotion balance 
 PASS B recovery after five levels 
 PASS B cost and research values 
-34/34 passed
+PASS six trials and level boundaries 
+PASS multi-level peak survives spending 
+PASS replay cannot lower record or farm rewards 
+PASS abort no reward 
+PASS rewards only after return 
+PASS all six rewards 
+PASS manual trial disables automation 
+PASS gravity raises purchase cost 
+PASS color seal blocks seventh bar 
+PASS promotion seal blocks MAX and automation 
+PASS eternal seal removes boosts and freezes milestones 
+PASS trial prevents rebirth and ascend 
+PASS legacy reward preserved 
+PASS new levels save round trip 
+PASS collection master references valid 
+PASS collection requires every member 
+PASS collection tier boundaries 
+PASS all collection bonuses 
+PASS collection applied to actual formula 
+PASS new medals save round trip 
+PASS collection sealed in eternal trial 
+PASS rebirth history persists and resets peak 
+PASS history last ten and best preserved 
+PASS time mode boundaries 
+PASS manual and locked modes never trigger 
+PASS previous mode fallback and threshold 
+PASS efficiency sustained drop required 
+PASS efficiency recovery clears hold 
+PASS efficiency cannot count offline gap as sustained decline 
+PASS new settings and history save round trip 
+PASS old save defaults to points 
+PASS automatic time mode executes rebirth 
+PASS history survives ascension 
+67/67 passed
 PASS separate save key 
 PASS debug sound isolated 
 PASS default parameters 
@@ -48,4 +81,6 @@ PASS preset boundaries
 PASS ascension preset 
 PASS rebirth multiplier 
 PASS normal save untouched 
-15/15 passed
+PASS debug trial level editor 
+PASS debug medal editor 
+17/17 passed

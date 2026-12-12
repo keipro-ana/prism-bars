@@ -24,7 +24,15 @@ const medals = [
   // 昇華後に排出解放される上位メダル
   { id:'eirin', name:'八意永琳', title:'月の頭脳', rarity:'SR', weight:16, unlockReq:'ascension', lockLabel:'昇華後に排出解放', effText:'1枚につき獲得昇華結晶 +8%', speedMul:1, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1.08, expBonus:0 },
   { id:'kaguya', name:'蓬莱山輝夜', title:'永遠と須臾の罪人', rarity:'UR', weight:6, unlockReq:'ascension', lockLabel:'昇華後に排出解放', effText:'1枚につき獲得昇華結晶 +15% · 周期 ×0.97', speedMul:0.97, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1.15, expBonus:0 },
-  { id:'okina', name:'摩多羅隠岐奈', title:'究極の絶対秘神', rarity:'UR', weight:5, unlockReq:'ascension', lockLabel:'昇華後に排出解放', effText:'1枚につき獲得指数 +0.015 · 結晶 +10%', speedMul:1, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1.1, expBonus:0.015 }
+  { id:'okina', name:'摩多羅隠岐奈', title:'究極の絶対秘神', rarity:'UR', weight:5, unlockReq:'ascension', lockLabel:'昇華後に排出解放', effText:'1枚につき獲得指数 +0.015 · 結晶 +10%', speedMul:1, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1.1, expBonus:0.015 },
+  {"id": "ran", "name": "八雲藍", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき周期 ×0.99", "speedMul": 0.99, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
+  {"id": "koishi", "name": "古明地こいし", "title": "", "rarity": "UR", "weight": 6, "effText": "1枚につき満タン加算 ×1.05", "speedMul": 1, "incMul": 1.05, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "ascension", "lockLabel": "昇華後に排出解放"},
+  {"id": "rin", "name": "火焔猫燐", "title": "", "rarity": "R", "weight": 45, "effText": "1枚につき獲得資金 ×1.03", "speedMul": 1, "incMul": 1, "fundsMul": 1.03, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+  {"id": "utsuho", "name": "霊烏路空", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき満タン加算 ×1.04", "speedMul": 1, "incMul": 1.04, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
+  {"id": "kanako", "name": "八坂神奈子", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき獲得資金 ×1.06", "speedMul": 1, "incMul": 1, "fundsMul": 1.06, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
+  {"id": "suwako", "name": "洩矢諏訪子", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき周期 ×0.985", "speedMul": 0.985, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
+  {"id": "reimu", "name": "博麗霊夢", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき強化費用 ×0.99", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 0.99, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+  {"id": "marisa", "name": "霧雨魔理沙", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき満タン加算 ×1.035", "speedMul": 1, "incMul": 1.035, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0}
 ];
 const rarityRank = { UR:4, SR:3, R:2, N:1 };
 const chargeIntervalSec = 300; // 5分
@@ -39,6 +47,31 @@ function isMedalEligible(m, s=state){
 
 function eligibleMedals(s=state){
   return medals.filter(m=>isMedalEligible(m, s));
+}
+
+
+const collectionThresholds=[1,5,10,25,50,100];
+const medalCollections=[
+ ['紅魔館の住人',['meiling','patchouli','sakuya','remilia','flandre'],'inc',1.10,'満タン加算 ×1.10'],
+ ['湖畔の仲間たち',['rumia','cirno','daiyousei'],'speed',.98,'全バー周期 ×0.98'],
+ ['冥界の主従',['yuyuko','youmu'],'point',1.03,'転生報酬 ×1.03'],
+ ['八雲一家',['yukari','ran','chen'],'cost',.1,'昇格費用指数 -0.1'],
+ ['永遠亭',['eirin','kaguya','reisen'],'shard',1.05,'昇華結晶 ×1.05'],
+ ['地霊殿',['satori','koishi','rin','utsuho'],'inc',1.10,'満タン加算 ×1.10'],
+ ['守矢神社',['sanae','kanako','suwako'],'funds',1.10,'獲得資金 ×1.10'],
+ ['幻想郷の主人公',['reimu','marisa'],'exp',.005,'獲得指数 +0.005']
+];
+function collectionLevel(c,s){return collectionThresholds.filter(n=>c[1].every(id=>(s.medalCounts?.[id]||0)>=n)).length;}
+function collectionBonuses(s){
+ const b={incLog:0,fundsLog:0,speedMul:1,pointMul:1,costReduction:0,shardLog:0,expBonus:0};
+ for(const c of medalCollections){const n=collectionLevel(c,s),v=c[3];switch(c[2]){
+ case 'inc':b.incLog+=n*Math.log10(v);break;case 'funds':b.fundsLog+=n*Math.log10(v);break;
+ case 'speed':b.speedMul*=v**n;break;case 'point':b.pointMul*=v**n;break;
+ case 'cost':b.costReduction+=n*v;break;case 'shard':b.shardLog+=n*Math.log10(v);break;case 'exp':b.expBonus+=n*v;break;}}
+ return b;
+}
+function renderCollections(){const el=$('collection-list');if(!el)return;
+ el.innerHTML=medalCollections.map(c=>{const lv=collectionLevel(c,state),next=collectionThresholds[lv];return '<details class="collection-item"><summary>'+c[0]+' — '+lv+'/6段階</summary><p>'+c[4]+' / 段階（'+(next?'次：全員 '+next+' 枚':'全達成')+'）</p><p>'+c[1].map(id=>medals.find(m=>m.id===id).name+' ×'+(state.medalCounts?.[id]||0)).join(' ／ ')+'</p><p>'+collectionThresholds.map((n,i)=>(i<lv?'✓ ':'○ ')+n+'枚').join('　')+'</p></details>';}).join('');
 }
 
 function medalBonuses(s){
@@ -59,6 +92,7 @@ function medalBonuses(s){
       if(m.expBonus) expBonus+=m.expBonus*c;
     }
   }
+  const cb=collectionBonuses(s);incLog+=cb.incLog;fundsLog+=cb.fundsLog;shardLog+=cb.shardLog;speedMul*=cb.speedMul;expBonus+=cb.expBonus;
   incMul=10**Math.min(308,incLog); fundsMul=10**Math.min(308,fundsLog); shardMul=10**Math.min(308,shardLog);
   return { speedMul, incMul, fundsMul, incLog, fundsLog, shardLog, costDisc, rankBonus, rebirthBonus, shardMul, expBonus, totalCount };
 }
@@ -135,7 +169,7 @@ function renderMedals(){
   $('draw-all-sub').textContent=tickets>=2?tickets+'回まとめて引く':'2回以上で有効';
   const sig=JSON.stringify([state.medalCounts,state.rebirthCount>0,state.ascensionCount>0,lastDrawItems]);
   if(sig===lastMedalSig) return;
-  lastMedalSig=sig;
+  lastMedalSig=sig;renderCollections();
   $('draw-result').innerHTML=lastDrawItems.map(item=>
     '<div class="draw-pill'+(item.isNew?' is-new':'')+'">'+
       '<span><span class="rarity-badge r-'+item.medal.rarity+'">'+item.medal.rarity+'</span><b>'+item.medal.name+'</b></span>'+

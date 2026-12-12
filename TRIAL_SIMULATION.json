@@ -1,0 +1,116 @@
+[
+  {
+    "profile": "first",
+    "id": "manual_resonance",
+    "peak": 2.065,
+    "level": 1
+  },
+  {
+    "profile": "first",
+    "id": "gravity_prism",
+    "peak": 2.562,
+    "level": 1
+  },
+  {
+    "profile": "first",
+    "id": "extreme_sprint",
+    "peak": 1.681,
+    "level": 1
+  },
+  {
+    "profile": "first",
+    "id": "color_seal",
+    "peak": 2.562,
+    "level": 1
+  },
+  {
+    "profile": "first",
+    "id": "eternal_seal",
+    "peak": 1.751,
+    "level": 9
+  },
+  {
+    "profile": "first",
+    "id": "no_promotion",
+    "peak": 2.562,
+    "level": 1
+  },
+  {
+    "profile": "middle",
+    "id": "manual_resonance",
+    "peak": 69.103,
+    "level": 5
+  },
+  {
+    "profile": "middle",
+    "id": "gravity_prism",
+    "peak": 49.976,
+    "level": 3
+  },
+  {
+    "profile": "middle",
+    "id": "extreme_sprint",
+    "peak": 48.016,
+    "level": 4
+  },
+  {
+    "profile": "middle",
+    "id": "color_seal",
+    "peak": 26.035,
+    "level": 3
+  },
+  {
+    "profile": "middle",
+    "id": "eternal_seal",
+    "peak": 1.751,
+    "level": 9
+  },
+  {
+    "profile": "middle",
+    "id": "no_promotion",
+    "peak": 37.514,
+    "level": 6
+  },
+  {
+    "profile": "late",
+    "id": "manual_resonance",
+    "peak": 13626.998,
+    "level": 81
+  },
+  {
+    "profile": "late",
+    "id": "gravity_prism",
+    "peak": 10046.209,
+    "level": 62
+  },
+  {
+    "profile": "late",
+    "id": "extreme_sprint",
+    "peak": 13617.649,
+    "level": 81
+  },
+  {
+    "profile": "late",
+    "id": "color_seal",
+    "peak": 5179.971,
+    "level": 57
+  },
+  {
+    "profile": "late",
+    "id": "eternal_seal",
+    "peak": 1.751,
+    "level": 9
+  },
+  {
+    "profile": "late",
+    "id": "no_promotion",
+    "peak": 106.92,
+    "level": 12
+  },
+  {
+    "profile": "seal_save",
+    "id": "eternal_seal",
+    "peak": 2.403,
+    "level": 91
+  }
+]

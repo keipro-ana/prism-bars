@@ -1,0 +1,9 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+function simulation(count,enabled){ const exp=24;
+ const stub=()=>({style:{setProperty(){}},dataset:{},classList:{toggle(){},add(){},remove(){}},children:[],setAttribute(){},addEventListener(){},appendChild(){},remove(){},focus(){},firstChild:{}});
+ const elements=new Map();const document={getElementById(id){if(!elements.has(id))elements.set(id,stub());return elements.get(id)},querySelectorAll(){return []},createElement:stub,body:stub(),documentElement:stub(),addEventListener(){}};
+ const ctx=vm.createContext({console,document,window:{matchMedia:()=>({matches:true}),addEventListener(){}},localStorage:{getItem:()=>null,setItem(){}},setTimeout(){},setInterval(){},clearInterval(){}});
+ for(const f of ['sound.js','medals.js','titles.js','app.js']){let code=fs.readFileSync(path.join(__dirname,f),'utf8');if(f==='app.js')code=code.replace("let rankCostExponent=debugValue('rankCostExponent');",`let rankCostExponent=${exp};`);vm.runInContext(code,ctx,{filename:f});}
+ return vm.runInContext(`(()=>{if(!${enabled})collectionLevel=()=>0;showToast=()=>{};playSe=()=>{};state=fresh();state.rebirthCount=13;state.ascensionCount=1;state.totalPoints=100;state.unlockedAutoStages=autoStages.map(a=>a.id);for(const m of medals)if(${count})state.medalCounts[m.id]=${count};while(points()>0&&spendSinglePointByStrategy('balanced')){};let peak=0;for(let i=0;i<120;i++){advance(.5,false);peak=Math.max(peak,state.fundsLog);for(let j=0;j<10;j++)upgrade(j,'max');}return {medalsEach:${count},enabled:${enabled},peakLog:peak,minRank:Math.min(...state.bars.map(b=>b.rank)),maxRank:Math.max(...state.bars.map(b=>b.rank)),reward:canRebirth()?rebirthReward():0,collection:collectionBonuses(state)}})()`,ctx);
+}
+for(const n of [0,1,5,100])for(const enabled of [false,true])console.log(JSON.stringify(simulation(n,enabled)));

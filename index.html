@@ -75,7 +75,7 @@
           <h3>試練のプリズム（制約チャレンジ）</h3>
           <span class="trial-spark-pill" id="trial-spark">輝き 0 · 周期 ×1.000</span>
         </div>
-        <p class="label" id="trial-info">昇華後に解放。昇華結晶を消費して特殊ルールの短期試練に挑み、達成ランクに応じて本編のバー周期短縮や獲得倍率を強化します（挑戦費用は中断・再読み込み時も消費されます。本編データは退避されます）。</p>
+        <p class="label" id="trial-info">昇華後に解放。無料で挑戦し、制限時間内の最高資金に応じてLv.1～100を一括達成。新規Lvの報酬は本編復帰後に反映されます。中断は報酬なし。旧ランク報酬は維持します。</p>
         <div id="trial-list"></div>
       </div>
     </section>
@@ -105,7 +105,7 @@
         <span>自己ベスト：<strong id="history-best">--</strong></span>
         <span>平均：<strong id="history-avg">--</strong></span>
       </div>
-      <div id="history-list"></div>
+      <div id="history-list"></div><div class="eff-panel"><h2>転生効率分析</h2><div class="eff-grid"><div>現在周回<strong id="eff-current"></strong></div><div>現在効率<strong id="eff-rate"></strong></div><div>今回最高<strong id="eff-peak"></strong></div><div>直近10回平均（総pt/総時間）<strong id="eff-average"></strong></div><div>過去最高（確定）<strong id="eff-best"></strong></div><div>前回効率・現在との差<strong id="eff-prev"></strong></div></div><h3>直近10回の転生</h3><div id="eff-history"></div></div>
     </section>
     <section class="card medals-card" aria-label="虹メダル">
       <div class="between"><h2>虹メダル（東方）</h2><strong id="medal-total">0 枚</strong></div>
@@ -123,7 +123,7 @@
       </div>
       <div id="draw-result" role="status"></div>
       <div class="bonus-strip" id="medal-bonus-strip"></div>
-      <div id="medal-list"></div>
+      <h3>メダルコレクション（自動適用）</h3><div id="collection-list"></div><div id="medal-list"></div>
     </section>
     <section class="card milestones-card" aria-label="マイルストーンと称号">
       <div class="between"><h2>称号・マイルストーン</h2><strong id="ms-count">0 / 18</strong></div>

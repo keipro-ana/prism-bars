@@ -50,6 +50,14 @@ function debugPreset(id){
   evaluateMilestones(false);state.bars.forEach((b,i)=>{if(b.due!==null)b.due=state.time+period(i);});
   debugRefresh();
 }
+function debugSetTrialLevel(id,lv){
+  debugRequire();const tr=prismTrials.find(t=>t.id===id);
+  if(!tr||!Number.isInteger(lv)||lv<0||lv>100)throw Error('試練Lvは0～100の整数');
+  state.trialProgress=cloneTrialProgress(state.trialProgress);state.trialProgress.bestLevels[id]=lv;
+  if(lv===0)delete state.trialProgress.bestPeaks[id];else state.trialProgress.bestPeaks[id]=trialTarget(tr,lv);
+  debugRefresh();
+}
+function debugSetMedals(id,count){debugRequire();if(!Number.isSafeInteger(count)||count<0||count>1000000||id!=='all'&&!medals.some(m=>m.id===id))throw Error('メダル指定が不正です');for(const m of medals)if(id==='all'||id===m.id){if(count)state.medalCounts[m.id]=count;else delete state.medalCounts[m.id];}debugRefresh();}
 function debugSaveCheckpoint(){debugRequire();localStorage.setItem(debugCheckpointKey,JSON.stringify({state,config:debugConfig,at:new Date().toISOString()}));}
 function debugRestoreCheckpoint(){
   debugRequire();const raw=JSON.parse(localStorage.getItem(debugCheckpointKey)||'null');
@@ -73,7 +81,7 @@ if(debugMode && typeof document.querySelector==='function'){
     <label>全バー昇格<input id="debug-rank" type="number" min="0" max="10000"></label><label>全バーレベル<input id="debug-level" type="number" min="0" max="60"></label><button type="button" id="debug-bars">バーを適用</button></div>
     <h3>バランス設定</h3><div class="debug-grid">${Object.entries({rankCostExponent:'昇格費用指数',promotionPeriodMultiplier:'昇格周期倍率',baseRankMultiplier:'昇格加算倍率',levelSpeedFactor:'レベル周期倍率',levelCostGrowth:'レベル費用倍率',rebirthRewardMultiplier:'転生報酬倍率'}).map(([k,label])=>`<label>${label}<input id="debug-param-${k}" type="number" step="any" min="${debugLimits[k][0]}" max="${debugLimits[k][1]}"></label>`).join('')}</div><div class="debug-actions"><button type="button" id="debug-apply">設定を適用</button><button type="button" id="debug-default">標準設定に戻す</button></div>
     <h3>テスト開始地点</h3><div class="debug-actions">${Object.entries({fresh:'初期状態',rebirth:'初回転生直後（2pt）',autoBar:'自動強化解放直前',autoPromote:'自動昇格解放直前',allAuto:'全自動化解放直後',ascend:'初回昇華直後'}).map(([k,v])=>`<button type="button" data-debug-preset="${k}">${v}</button>`).join('')}</div>
-    <h3>チェックポイント（1枠）</h3><div class="debug-actions"><button type="button" id="debug-save">保存</button><button type="button" id="debug-restore">復元</button></div><p id="debug-checkpoint-status"></p><p id="debug-message" role="status"></p></div>`;
+    <h3>試練の達成Lv（テスト専用）</h3><div class="debug-grid"><label>試練<select id="debug-trial-id">${prismTrials.map(t=>`<option value="${t.id}">${t.name}</option>`).join('')}</select></label><label>達成Lv<input id="debug-trial-lv" type="number" min="0" max="100" step="1" value="0"></label><button type="button" id="debug-trial-apply">達成Lvを適用</button></div><h3>メダル所持数</h3><div class="debug-grid"><label>対象<select id="debug-medal-id"><option value="all">全種類</option>${medals.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select></label><label>枚数<input id="debug-medal-count" type="number" min="0" max="1000000" step="1" value="1"></label><button id="debug-medal-apply" type="button">所持数を適用</button></div><h3>チェックポイント（1枠）</h3><div class="debug-actions"><button type="button" id="debug-save">保存</button><button type="button" id="debug-restore">復元</button></div><p id="debug-checkpoint-status"></p><p id="debug-message" role="status"></p></div>`;
   document.getElementById('game').prepend(panel);
   const d=id=>document.getElementById('debug-'+id);
   function refreshInputs(){
@@ -86,6 +94,7 @@ if(debugMode && typeof document.querySelector==='function'){
   }
   function readInt(id){const input=d(id);if(!input.value||!input.checkValidity()||!Number.isSafeInteger(Number(input.value)))throw Error('整数を入力してください');return Number(input.value);}
   const action=(fn,refresh=true)=>()=>{try{debugRequire();sync();fn();if(refresh)refreshInputs();d('message').textContent='操作完了';}catch(e){d('message').textContent=e.message;}};
+  d('medal-apply').onclick=action(()=>debugSetMedals(d('medal-id').value,readInt('medal-count')));
   d('read').onclick=action(()=>{});d('resources').onclick=action(()=>debugSetResources(debugReadFunds(d('funds').value),readInt('points'),readInt('shards')));
   d('bars').onclick=action(()=>debugSetBars(readInt('rank'),readInt('level')));
   d('apply').onclick=action(()=>{const next={...debugConfig};for(const k of Object.keys(debugDefaults))if(k!=='speed'){const input=d('param-'+k);if(!input.value||!input.checkValidity())throw Error('設定値の範囲を確認してください');next[k]=Number(input.value);}debugApplyConfig(next);debugRefresh();});
@@ -93,5 +102,5 @@ if(debugMode && typeof document.querySelector==='function'){
   panel.querySelectorAll('[data-debug-speed]').forEach(b=>b.onclick=action(()=>{debugApplyConfig({...debugConfig,speed:Number(b.dataset.debugSpeed)});debugRefresh();},false));
   panel.querySelectorAll('[data-debug-speed]').forEach(b=>{const old=b.onclick;b.onclick=()=>{old();d('speed-status').textContent=debugConfig.speed===0?'停止中':`現在の速度：×${debugConfig.speed}（高倍率は近似・端末性能に依存）`;};});
   panel.querySelectorAll('[data-debug-preset]').forEach(b=>b.onclick=action(()=>{if(confirm('テストデータを置き換えますか？'))debugPreset(b.dataset.debugPreset);}));
-  d('save').onclick=action(debugSaveCheckpoint);d('restore').onclick=action(()=>{if(confirm('チェックポイントに戻りますか？'))debugRestoreCheckpoint();});refreshInputs();
+  d('trial-apply').onclick=action(()=>debugSetTrialLevel(d('trial-id').value,readInt('trial-lv')));d('trial-id').onchange=()=>{d('trial-lv').value=cloneTrialProgress(state.trialProgress).bestLevels[d('trial-id').value];};d('save').onclick=action(debugSaveCheckpoint);d('restore').onclick=action(()=>{if(confirm('チェックポイントに戻りますか？'))debugRestoreCheckpoint();});refreshInputs();
 }

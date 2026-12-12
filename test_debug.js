@@ -22,6 +22,8 @@ const result=vm.runInContext(`(()=>{const out=[];function test(name,fn){try{if(!
  test('ascension preset',()=>{debugPreset('ascend');return state.ascensionCount===1&&state.ascensionShards===1&&state.ascensionUnlocked;});
  test('rebirth multiplier',()=>{debugPreset('fresh');const before=rebirthReward();debugApplyConfig({...debugDefaults,rebirthRewardMultiplier:2});return rebirthReward()===before*2;});
  test('normal save untouched',()=>{save();return localStorage.getItem('prism-bars-v2')==='NORMAL_SENTINEL';});
+ test('debug trial level editor',()=>{debugPreset('ascend');debugSetTrialLevel('manual_resonance',42);return state.trialProgress.bestLevels.manual_resonance===42&&state.trialProgress.bestPeaks.manual_resonance===trialTarget(prismTrials[0],42);});
+ test('debug medal editor',()=>{debugPreset('fresh');debugSetMedals('all',5);return medals.every(m=>state.medalCounts[m.id]===5)&&medalCollections.every(c=>collectionLevel(c,state)===2);});
  return out;})()`,ctx);
 for(const [name,ok,err] of result)console.log(ok?'PASS':'FAIL',name,err||'');
 console.log(result.filter(t=>t[1]).length+'/'+result.length+' passed');if(result.some(t=>!t[1]))process.exitCode=1;

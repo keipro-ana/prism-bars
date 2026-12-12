@@ -85,6 +85,7 @@ function evolutionTier(s){
 }
 
 function evaluateMilestones(notify=true){
+  if(activeTrial)return;
   const prevEvo=evolutionTier(state).lv;
   const owned=new Set(state.unlockedMilestones||[]);
   const newly=[];
