@@ -12,6 +12,7 @@
   <div class="trial-banner-main">
     <strong id="trial-active-name">試練中</strong>
     <span id="trial-active-timer">残り 0.0秒</span>
+    <span id="trial-active-stats"></span>
     <span id="trial-active-goal">目標 e+25 / 現在 0</span>
   </div>
   <div class="trial-banner-actions">
@@ -80,7 +81,7 @@
           <h3>試練のプリズム（制約チャレンジ）</h3>
           <span class="trial-spark-pill" id="trial-spark">輝き 0 · 周期 ×1.000</span>
         </div>
-        <p class="label" id="trial-info">昇華後に解放。無料で挑戦し、制限時間内の最高資金に応じてLv.1～100を一括達成。新規Lvの報酬は本編復帰後に反映されます。中断は報酬なし。旧ランク報酬は維持します。</p>
+        <p class="label" id="trial-info">昇華後に解放。無料で挑戦し、制限時間内の最高資金に応じてLv.1～100を一括達成。試練内で転生・PP・熟練度・技能の育成が可能です。転生しても制限時間は延長されません。新規Lvの報酬のみ本編復帰後に反映されます。中断は報酬なし。旧ランク報酬は維持します。</p>
         <div id="trial-summary" class="shard-reward-breakdown"></div>
         <div id="trial-list"></div>
       </div>
@@ -109,7 +110,7 @@
       <div id="auto-list"></div>
     </section>
     <section class="card history-card" aria-label="マイルストーン到達タイム履歴">
-      <div class="between"><h2>到達タイム履歴</h2><strong id="run-elapsed">現在周回 0.0秒</strong></div>
+      <div class="asc-subnav history-subnav"><button id="hist-tab-rebirth" type="button" aria-pressed="true">転生効率分析</button><button id="hist-tab-ascend" type="button" aria-pressed="false">昇華効率分析</button></div><div id="hist-pane-rebirth">      <div class="between"><h2>到達タイム履歴</h2><strong id="run-elapsed">現在周回 0.0秒</strong></div>
       <p class="label">転生（または開始）から各段階に到達するまでの所要時間を、段階ごとに直近10回分記録します。</p>
       <div class="history-controls" id="history-tabs" role="group" aria-label="表示する段階"></div>
       <div class="history-meta">
@@ -117,6 +118,7 @@
         <span>平均：<strong id="history-avg">--</strong></span>
       </div>
       <div id="history-list"></div><div class="eff-panel"><h2>転生効率分析</h2><div class="eff-grid"><div>現在周回<strong id="eff-current"></strong></div><div>現在効率<strong id="eff-rate"></strong></div><div>今回最高<strong id="eff-peak"></strong></div><div>直近10回平均（総pt/総時間）<strong id="eff-average"></strong></div><div>過去最高（確定）<strong id="eff-best"></strong></div><div>前回効率・現在との差<strong id="eff-prev"></strong></div></div><h3>直近10回の転生</h3><div id="eff-history"></div></div>
+</div><div id="hist-pane-ascend" hidden><h2>昇華効率分析</h2><p id="asc-eff-lock">初回虹彩昇華で解放されます。</p><div id="asc-eff-body" hidden><p class="label">本編の進行時間（オフライン進行を含む）を集計。試練中は停止。旧セーブの部分記録は効率集計から除外します。</p><div class="eff-grid"><div>現在の昇華周期<strong id="asc-eff-current">--</strong></div><div>次回獲得予定結晶<strong id="asc-eff-reward">--</strong></div><div>現在の昇華効率<strong id="asc-eff-rate">--</strong></div><div>前回の昇華<strong id="asc-eff-prev">--</strong></div><div>前回効率比<strong id="asc-eff-compare">--</strong></div><div>最高昇華効率<strong id="asc-eff-best">--</strong></div><div>最短昇華時間<strong id="asc-eff-fastest">--</strong></div><div>直近10回平均（総結晶/総時間）<strong id="asc-eff-avg10">--</strong></div><div>直近100回平均（総結晶/総時間）<strong id="asc-eff-avg100">--</strong></div><div>累計獲得結晶<strong id="asc-eff-total">--</strong></div></div><h3>直近10回の昇華・比較グラフ</h3><div id="asc-eff-history"></div></div></div>
     </section>
     <section class="card medals-card" aria-label="虹メダル">
       <div class="between"><h2>虹メダル（東方）</h2><strong id="medal-total">0 枚</strong></div>

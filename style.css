@@ -1144,3 +1144,5 @@ body[data-evo="8"] .hero::before {
 .ascension-card .asc-subnav{grid-template-columns:repeat(4,minmax(0,1fr))}.ascension-card .asc-subnav button{padding:8px 3px}#asc-pane-inherit[hidden]{display:none!important}
 
 .auto-subnav{grid-template-columns:repeat(3,minmax(0,1fr))}.auto-subnav button[aria-pressed="true"]{background:#b5d6fa;color:#101828;border-color:#dceaff}.auto-pane{display:grid;gap:5px;min-width:0}.auto-pane[hidden]{display:none!important}
+
+.history-subnav{grid-template-columns:repeat(2,minmax(0,1fr))}#hist-pane-rebirth[hidden],#hist-pane-ascend[hidden],#asc-eff-lock[hidden],#asc-eff-body[hidden]{display:none!important}.asc-stat-record{padding:8px;margin:6px 0;background:#172439;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}.asc-stat-record summary{cursor:pointer;color:var(--cyan);font-size:12px}.asc-stat-record p{font-size:11px;margin:5px 0}.asc-stat-record .eff-track>div{background:#bda2eb}.asc-stat-record .eff-history-row{grid-template-columns:32px minmax(20px,1fr) minmax(0,1fr)}
