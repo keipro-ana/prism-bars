@@ -30,7 +30,7 @@ const valueLimit=Number.MAX_VALUE;
 const minPeriod=1e-200;
 const maxCurrency=Number.MAX_SAFE_INTEGER;
 const safeCurrency=n=>Math.min(maxCurrency,Math.max(0,Math.floor(n)));
-const rankCostExponent=8;
+const rankCostExponent=24;
 const rankCostExponentMin=4;
 const rankCostCompressStep=0.2;
 const getRankCostExponent=lv=>Math.max(rankCostExponentMin,rankCostExponent-lv*rankCostCompressStep);
@@ -294,7 +294,7 @@ const ascensionUpgrades = [
   {
     id: 'rankCompress',
     name: '② 昇格コスト圧縮',
-    desc: '昇格1回ごとの費用上昇（初期 10^8倍）を大幅に緩和し、さらなる昇格へ到達可能にします。',
+    desc: '昇格1回ごとの費用上昇（初期 10^24倍）を大幅に緩和し、さらなる昇格へ到達可能にします。',
     maxLv: 20,
     baseCost: 3,
     costMul: 1.85,
