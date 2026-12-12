@@ -66,7 +66,7 @@
   <div class="side-stack">
     <section class="card ascension-card" id="ascension-card" aria-label="虹彩昇華システム">
       <div class="between"><h2>虹彩昇華（プリズム炉心）</h2><strong id="asc-shards">0 結晶</strong></div>
-      <div class="asc-subnav" role="group" aria-label="昇華画面の切り替え"><button id="asc-tab-main" type="button" aria-pressed="true" aria-controls="asc-pane-main">昇華・結晶強化</button><button id="asc-tab-research" type="button" aria-pressed="false" aria-controls="asc-pane-research">虹彩研究ツリー</button><button id="asc-tab-trial" type="button" aria-pressed="false" aria-controls="asc-pane-trial">試練</button></div>
+      <div class="asc-subnav" role="group" aria-label="昇華画面の切り替え"><button id="asc-tab-main" type="button" aria-pressed="true" aria-controls="asc-pane-main">昇華・結晶強化</button><button id="asc-tab-research" type="button" aria-pressed="false" aria-controls="asc-pane-research">虹彩研究ツリー</button><button id="asc-tab-trial" type="button" aria-pressed="false" aria-controls="asc-pane-trial">試練</button><button id="asc-tab-inherit" aria-pressed="false" aria-controls="asc-pane-inherit">虹彩継承</button></div>
       <div id="asc-pane-main">
       <p class="label" id="asc-info">資金 e+100 到達で解放。昇華すると資金・バー・虹ポイントをリセットし、上位資源「昇華結晶」を獲得して指数共鳴や上限突破を研究できます。</p>
       <div style="margin-top:6px;"><button type="button" id="ascend-btn">虹彩昇華（資金 e+100 で解放）</button></div>
@@ -86,6 +86,7 @@
       </div>
       </div>
       <div id="asc-pane-research" hidden><div class="between"><h3>虹彩研究ツリー</h3><strong id="research-points"></strong></div><div id="research-tree"></div></div>
+      <div id="asc-pane-inherit" hidden><h3>虹彩継承</h3><p class="label">昇華時の累計EXP・SPを継承。SPは継承量と新記録による獲得量の大きい方を使用します。</p><div id="inherit-list"></div></div>
     </section>
     <section class="card points-card" aria-label="虹ポイント強化">
       <div class="asc-subnav reb-subnav"><button id="reb-tab-main" aria-pressed="true">虹ポイント</button><button id="reb-tab-mastery" aria-pressed="false">虹彩熟練度</button><button id="reb-tab-skills" aria-pressed="false">転生技能</button></div><div id="reb-pane-main"><div class="between"><h2>虹ポイント</h2><strong id="points"></strong></div>

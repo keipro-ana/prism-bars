@@ -1140,3 +1140,5 @@ body[data-evo="8"] .hero::before {
 .asc-subnav{grid-template-columns:repeat(3,minmax(0,1fr))}
 #asc-pane-trial[hidden],#trial-summary[hidden]{display:none!important}
 #trial-summary{white-space:pre-line;line-height:1.65;overflow-wrap:anywhere}
+
+.ascension-card .asc-subnav{grid-template-columns:repeat(4,minmax(0,1fr))}.ascension-card .asc-subnav button{padding:8px 3px}#asc-pane-inherit[hidden]{display:none!important}
