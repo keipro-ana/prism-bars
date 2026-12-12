@@ -1,0 +1,19 @@
+PASS separate save key 
+PASS debug sound isolated 
+PASS default parameters 
+PASS first rebirth preset 
+PASS huge resource input 
+PASS invalid resource rejected 
+PASS all bars edit 
+PASS cost rebuild 
+PASS checkpoint state and settings 
+PASS paused clock 
+PASS accelerated clock 
+PASS preset boundaries 
+PASS ascension preset 
+PASS rebirth multiplier 
+PASS normal save untouched 
+PASS debug trial level editor 
+PASS debug medal editor 
+PASS debug achievement record and checkpoint 
+18/18 passed
