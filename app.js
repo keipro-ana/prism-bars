@@ -54,7 +54,7 @@ const autoStages = [
     id: 'autoBar',
     name: '① 自動バー強化',
     unlockText: '解放条件：全10色のバーを2回昇格',
-    desc: '資金が貯まると赤から順にバーを自動で強化します（昇格は手動または②自動昇格で実行）。',
+    desc: '資金が貯まると赤から順に最大まで強化します。②もONなら昇格をまたいで一括強化します。',
     rebirthPct: 20,
     checkCondition: s => allBarsRankAtLeast(s.bars, 2),
     checkUnlock: s => isAutoStageUnlocked(s, 'autoBar')
@@ -63,7 +63,7 @@ const autoStages = [
     id: 'autoPromote',
     name: '② 自動昇格',
     unlockText: '解放条件：全10色のバーを3回昇格',
-    desc: 'Lv.60に到達したバーを自動で昇格させます。',
+    desc: 'Lv.60で自動昇格します。①もONなら資金が許す限り一括昇格します。',
     rebirthPct: 25,
     checkCondition: s => allBarsRankAtLeast(s.bars, 3),
     checkUnlock: s => isAutoStageUnlocked(s, 'autoPromote')
@@ -767,20 +767,49 @@ function spendPoint(kind){
   }
   return count;
 }
-function quote(i,mode=purchaseMode){
-  const bar=state.bars[i];
-  if(bar.due===null||bar.level===maxLevel) return {count:0,costLog:zeroLog};
-  const available=maxLevel-bar.level;
-  const count=mode==='max'?available:Math.min(available,Number(mode));
-  const rankCostLog=bar.rank*(ascBonuses(state).rankCostExp+(getActiveTrialDef()?.rankCostAdd||0))+Math.log10(medalBonuses(state).costDisc);
-  let baseTotal=0, costLog=zeroLog;
-  for(let offset=0;offset<count;offset++){
-    baseTotal+=Math.ceil(defs[i][3]*(levelCostGrowth**(bar.level+offset)));
-    const nextLog=rankCostLog+Math.log10(baseTotal);
-    if(mode==='max'&&nextLog>state.fundsLog) return {count:offset,costLog:offset?costLog:nextLog};
-    costLog=nextLog;
+// Each level purchase or free promotion is one action. Full ranks use a
+// geometric sum in log space, avoiding loops over thousands of promotions.
+const rankStride=maxLevel+1;
+const levelCostPrefixes=defs.map(d=>{
+  const sums=[0];
+  for(let lv=0;lv<maxLevel;lv++) sums.push(sums[lv]+Math.ceil(d[3]*levelCostGrowth**lv));
+  return sums;
+});
+function barPurchaseCost(i,start,end,rankExp,discountLog){
+  if(end<=start) return zeroLog;
+  const first=Math.floor(start/rankStride), last=Math.floor(end/rankStride);
+  const from=start%rankStride, to=end%rankStride, prefix=levelCostPrefixes[i];
+  const segment=(rank,l,r)=>r>l?rank*rankExp+Math.log10(prefix[r]-prefix[l]):zeroLog;
+  if(first===last) return segment(first,from,to)+discountLog;
+  let total=addLogs(segment(first,from,maxLevel),segment(last,0,to));
+  const full=last-first-1;
+  if(full>0){
+    const x=rankExp*Math.LN10;
+    const geometric=(Math.log(-Math.expm1(-full*x))-Math.log(-Math.expm1(-x)))/Math.LN10;
+    total=addLogs(total,(last-1)*rankExp+Math.log10(prefix[maxLevel])+geometric);
   }
-  return {count,costLog};
+  return total+discountLog;
+}
+function quote(i,mode=purchaseMode,allowPromote=true){
+  const bar=state.bars[i];
+  const empty={count:0,costLog:zeroLog,rank:bar.rank,level:bar.level,promotions:0,levels:0};
+  if(bar.due===null) return empty;
+  const start=bar.rank*rankStride+bar.level;
+  const endLimit=allowPromote?getMaxRank()*rankStride+maxLevel:bar.rank*rankStride+maxLevel;
+  let hi=Math.min(endLimit-start,mode==='max'?Infinity:Number(mode));
+  if(!Number.isSafeInteger(hi)||hi<=0) return empty;
+  const rankExp=ascBonuses(state).rankCostExp+(getActiveTrialDef()?.rankCostAdd||0);
+  const discountLog=Math.log10(medalBonuses(state).costDisc);
+  const cost=n=>barPurchaseCost(i,start,start+n,rankExp,discountLog);
+  if(mode==='max'){
+    let lo=0;
+    while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(cost(mid)<=state.fundsLog)lo=mid;else hi=mid-1;}
+    hi=lo;
+  }
+  if(!hi) return {...empty,costLog:cost(1)};
+  const end=start+hi,rank=Math.floor(end/rankStride),level=end%rankStride;
+  const promotions=rank-bar.rank;
+  return {count:hi,costLog:cost(hi),rank,level,promotions,levels:hi-promotions};
 }
 function addCycles(bar,count,incLog=incrementLog(bar)){
   bar.cycles=Math.min(valueLimit,bar.cycles+count);
@@ -899,33 +928,26 @@ function sync(){
   runAutomation(dt * 1000);
   wallTime=now;
 }
-function upgrade(i){
-  const bar=state.bars[i], {count,costLog}=quote(i);
-  if(canPromote(bar)){
-    const fraction=Math.max(0,Math.min(1,(bar.due-state.time)/period(i)));
-    bar.rank++;
-    bar.level=0;
-    bar.due=state.time+fraction*period(i);
-    evaluateMilestones(true);
-    return 1;
-  }
-  if(!count||state.fundsLog<costLog) return 0;
-  const remaining=(bar.due-state.time)/period(i);
-  state.fundsLog=subtractLogs(state.fundsLog,costLog);
-  bar.level+=count;
-  bar.due=state.time+remaining*period(i);
+function upgrade(i,mode=purchaseMode,allowPromote=true){
+  const bar=state.bars[i], q=quote(i,mode,allowPromote);
+  if(!q.count||state.fundsLog<q.costLog) return 0;
+  const fraction=Math.max(0,Math.min(1,(bar.due-state.time)/period(i)));
+  state.fundsLog=subtractLogs(state.fundsLog,q.costLog);
+  bar.rank=q.rank;
+  bar.level=q.level;
+  bar.due=state.time+fraction*period(i);
   for(let j=i+1;j<state.bars.length && isUnlocked(state.bars,j);j++){
     const next=state.bars[j];
     if(next.due===null) next.due=state.time+period(j);
   }
   recordStageMilestones(state.runTime || 0);
   evaluateMilestones(true);
-  return count;
+  return q.count;
 }
-function applyBarPurchase(i){
-  const promotion=canPromote(state.bars[i]);
-  const purchased=upgrade(i);
-  if(purchased&&promotion){
+function applyBarPurchase(i,mode=purchaseMode,allowPromote=true){
+  const oldRank=state.bars[i].rank;
+  const purchased=upgrade(i,mode,allowPromote);
+  if(purchased&&state.bars[i].rank>oldRank){
     effect($('row'+i),[
       {boxShadow:'inset 0 0 45px var(--accent), 0 0 22px var(--accent)',borderColor:'var(--tone)'},
       {boxShadow:'inset 0 0 0 transparent, 0 0 0 transparent',borderColor:''}
@@ -935,9 +957,7 @@ function applyBarPurchase(i){
 }
 function smartQuoteMax(i){ return quote(i,'max'); }
 function buyAll(){
-  for(let i=0;i<defs.length;i++){
-    if(!canPromote(state.bars[i])) applyBarPurchase(i);
-  }
+  for(let i=0;i<defs.length;i++) applyBarPurchase(i);
 }
 function spendSinglePointByStrategy(strategy){
   if(points()<=0) return false;
@@ -990,28 +1010,11 @@ function runAutomation(dtMs=0){
   if(activeTrial && activeTrial.disableAuto) return;
   const cfg = state.autoSettings || defaultAutoSettings();
   const timers = getAutoTimers();
-  if(autoStages[1].checkUnlock(state) && cfg.autoPromote){
-    for(let i=0;i<defs.length;i++){
-      if(canPromote(state.bars[i])) applyBarPurchase(i);
-    }
-  }
-  if(autoStages[0].checkUnlock(state) && cfg.autoBar){
-    for(let i=0;i<defs.length;i++){
-      if(canPromote(state.bars[i])) continue;
-      const {count,costLog}=smartQuoteMax(i);
-      if(count>0 && state.fundsLog>=costLog){
-        const remaining=(state.bars[i].due-state.time)/period(i);
-        state.fundsLog=subtractLogs(state.fundsLog,costLog);
-        state.bars[i].level+=count;
-        state.bars[i].due=state.time+remaining*period(i);
-        for(let j=i+1;j<state.bars.length && isUnlocked(state.bars,j);j++){
-          const next=state.bars[j];
-          if(next.due===null) next.due=state.time+period(j);
-        }
-        recordStageMilestones(state.runTime || 0);
-        evaluateMilestones(true);
-      }
-    }
+  const autoBar=autoStages[0].checkUnlock(state)&&cfg.autoBar;
+  const autoPromote=autoStages[1].checkUnlock(state)&&cfg.autoPromote;
+  for(let i=0;i<defs.length;i++){
+    if(autoBar) applyBarPurchase(i,'max',autoPromote);
+    else if(autoPromote&&canPromote(state.bars[i])) applyBarPurchase(i,'1');
   }
   if(autoStages[2].checkUnlock(state) && cfg.autoPoints){
     let guard=0;
@@ -1637,28 +1640,28 @@ function render(){
     $('row'+i).title=$('time'+i).textContent;
     $('mul'+i).textContent='×'+multiplier;
     $('factor'+i).textContent=multiplier;
-    const {count,costLog}=quote(i);
+    const {count,costLog,promotions,levels}=quote(i);
     const button=$('buy'+i);
-    const promotion=canPromote(bar);
+    const promotion=promotions>0;
     button.classList.toggle('promotion',promotion);
-    $('action'+i).textContent=promotion?'昇格':'';
+    $('action'+i).textContent=promotion?'昇格 +'+promotions:'';
     $('action'+i).hidden=!promotion;
-    button.setAttribute('aria-label','バー'+defs[i][0]+(promotion?'を昇格':'を強化'));
-    $('cost'+i).textContent=promotion?'周期 ×'+promoMul+' · 加算 ×'+rankMultiplier().toFixed(2):locked?'解放待ち':bar.level===maxLevel?'上限到達':
-      count?'+'+count+' Lv / '+moneyLog(costLog):'次の1 Lv / '+moneyLog(costLog);
-    button.disabled=!promotion&&(!count||state.fundsLog<costLog);
+    button.setAttribute('aria-label','バー'+defs[i][0]+(promotion?'を昇格・強化':'を強化'));
+    $('cost'+i).textContent=locked?'解放待ち':!count&&bar.rank===getMaxRank()&&bar.level===maxLevel?'上限到達':
+      count?(levels?'+'+levels+' Lv / ':'')+(costLog===zeroLog?'無料':moneyLog(costLog)):'次の1 Lv / '+moneyLog(costLog);
+    button.disabled=!count||state.fundsLog<costLog;
   });
-  $('bulk').disabled=defs.every((_,i)=>canPromote(state.bars[i])||$('buy'+i).disabled);
+  $('bulk').disabled=defs.every((_,i)=>$('buy'+i).disabled);
   modeButtons.forEach(button=>{
     button.setAttribute('aria-pressed',String(button.dataset.mode===purchaseMode));
   });
 }
 defs.forEach((_,i)=>{$('buy'+i).onclick=()=>{
   sync();
-  const wasPromo=canPromote(state.bars[i]);
+  const oldRank=state.bars[i].rank;
   if(applyBarPurchase(i)){
     $('bulk-result').textContent='';
-    if(typeof playSe==='function') playSe(wasPromo?'promote':'upgrade');
+    if(typeof playSe==='function') playSe(state.bars[i].rank>oldRank?'promote':'upgrade');
   }
   save();
   render();

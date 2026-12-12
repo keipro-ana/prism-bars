@@ -29,6 +29,16 @@ const result=vm.runInContext(`(() => {
       test('large point MAX purchase terminates',()=>{reset();state.totalPoints=Number.MAX_SAFE_INTEGER;pointMode='max';const q=pointQuote('growth');pointMode='1';return q.count>1000000&&q.cost<=state.totalPoints;});
       test('v5 huge gain round trip',()=>{reset();state.bars[0].rank=10000;addCycles(state.bars[0],1e100);let restored=parseSaveData(state);return restored&&restored.bars[0].stepsLog===state.bars[0].stepsLog;});
       test('medal list not rebuilt on idle render',()=>{reset();render();const first=$('medal-list').firstChild;render();return first===$('medal-list').firstChild;});
+      test('free promotion with zero funds',()=>{reset();state.bars[0].level=60;return upgrade(0,'1')===1&&state.bars[0].rank===1&&state.bars[0].level===0&&state.fundsLog===zeroLog;});
+      test('fixed 10 crosses promotion',()=>{reset();state.bars[0].level=58;state.fundsLog=100;return upgrade(0,'10')===10&&state.bars[0].rank===1&&state.bars[0].level===7;});
+      test('fixed 100 crosses multiple ranks',()=>{reset();state.bars[0].level=59;state.fundsLog=100;return upgrade(0,'100')===100&&state.bars[0].rank===2&&state.bars[0].level===37;});
+      test('bulk cost agrees with individual costs',()=>{reset();for(let i=0;i<10;i++){for(const exp of [5,14,20]){let expected=zeroLog;for(let n=53;n<245;n++){const lv=n%61;if(lv<60)expected=addLogs(expected,Math.floor(n/61)*exp+Math.log10(Math.ceil(defs[i][3]*1.22**lv)));}if(Math.abs(barPurchaseCost(i,53,245,exp,0)-expected)>1e-10)return false;}}return true;});
+      test('MAX stops at affordable rank',()=>{reset();state.fundsLog=barPurchaseCost(0,0,305,14,0);const q=quote(0,'max');return q.count===305&&q.rank===5&&q.level===0&&upgrade(0,'max')===305&&state.fundsLog===zeroLog;});
+      test('MAX respects final rank cap',()=>{reset();state.fundsLog=1e9;return upgrade(0,'max')===610060&&state.bars[0].rank===10000&&state.bars[0].level===60&&quote(0,'max').count===0;});
+      test('auto both buys multiple ranks in one call',()=>{reset();state.fundsLog=85;state.unlockedAutoStages=['autoBar','autoPromote'];state.autoSettings.autoBar=true;state.autoSettings.autoPromote=true;runAutomation(50);return state.bars[0].rank>=5;});
+      test('auto level only stops at 60',()=>{reset();state.fundsLog=85;state.unlockedAutoStages=['autoBar','autoPromote'];state.autoSettings.autoBar=true;state.autoSettings.autoPromote=false;runAutomation(50);return state.bars[0].rank===0&&state.bars[0].level===60;});
+      test('auto promotion only ignores manual mode',()=>{reset();state.fundsLog=85;state.bars[0].level=60;state.unlockedAutoStages=['autoPromote'];state.autoSettings.autoPromote=true;state.autoSettings.autoBar=false;purchaseMode='max';runAutomation(50);purchaseMode='1';return state.bars[0].rank===1&&state.bars[0].level===0;});
+      test('insufficient funds leaves state intact',()=>{reset();state.fundsLog=1;const before=JSON.stringify(state);return upgrade(0,'100')===0&&JSON.stringify(state)===before;});
       reset();render();return out;
     })()`,ctx);
 for(const [name,ok,err] of result) console.log(ok?'PASS':'FAIL',name,err||'');
