@@ -682,7 +682,7 @@ summary { cursor: pointer; font-size: .8rem; }
   padding-top: 6px;
   border-top: 1px dashed #374f73;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
 .road-step {
@@ -1146,3 +1146,16 @@ body[data-evo="8"] .hero::before {
 .auto-subnav{grid-template-columns:repeat(3,minmax(0,1fr))}.auto-subnav button[aria-pressed="true"]{background:#b5d6fa;color:#101828;border-color:#dceaff}.auto-pane{display:grid;gap:5px;min-width:0}.auto-pane[hidden]{display:none!important}
 
 .history-subnav{grid-template-columns:repeat(2,minmax(0,1fr))}#hist-pane-rebirth[hidden],#hist-pane-ascend[hidden],#asc-eff-lock[hidden],#asc-eff-body[hidden]{display:none!important}.asc-stat-record{padding:8px;margin:6px 0;background:#172439;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}.asc-stat-record summary{cursor:pointer;color:var(--cyan);font-size:12px}.asc-stat-record p{font-size:11px;margin:5px 0}.asc-stat-record .eff-track>div{background:#bda2eb}.asc-stat-record .eff-history-row{grid-template-columns:32px minmax(20px,1fr) minmax(0,1fr)}
+
+.awakening-card h2,.awakening-card strong{color:#f5df93}.aw-subnav{grid-template-columns:repeat(3,minmax(0,1fr))}.awakening-card .asc-item button{margin-top:6px}.awakening-card #aw-btn{width:100%;margin:8px 0}.awakening-card #aw-btn:not(:disabled){background:#e9cb79;color:#201a10}
+@media (max-width:600px) and (orientation:portrait){.mobile-nav{grid-template-columns:repeat(9,minmax(0,1fr))}main:not([data-mobile-panel="awaken"]) .awakening-card{display:none}main[data-mobile-panel="awaken"] .bars-card,main[data-mobile-panel="awaken"] .side-stack>section:not(.awakening-card){display:none}}
+
+/* 覚醒可能時の進捗表示 */
+.road-step.is-awakening-ready { border-color: #78cda0; }
+.road-step.is-awakening-ready .road-status { color: #a6f5c4; background: #20533e; }
+@media (min-width: 721px) and (max-width: 1050px) { .roadmap-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) and (orientation: portrait) { #road-4 .road-desc { display: none; } }
+
+/* Show saved switches even when awakening has temporarily locked automation. */
+.auto-saved-status {font-size:.66rem;color:#9cb2cf;padding:2px 6px;}
+.auto-saved-status.saved-on {color:#98f5d8;}

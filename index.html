@@ -53,6 +53,10 @@
     <div class="road-head"><span>３．虹彩昇華・炉心</span><span class="road-status" id="road-st-3">e+100で解放</span></div>
     <div class="road-desc" id="road-desc-3">昇華結晶で指数共鳴・昇格圧縮・上限突破を解放し、桁の壁を超える</div>
   </div>
+  <div class="road-step" id="road-4">
+    <div class="road-head"><span>４．虹彩覚醒・超越</span><span class="road-status" id="road-st-4">条件 0 / 6</span></div>
+    <div class="road-desc" id="road-desc-4">覚醒タブの6条件を満たして虹彩覚醒する</div>
+  </div>
 </div>
 </section>
 <div class="layout">
@@ -89,6 +93,7 @@
       <div id="asc-pane-research" hidden><div class="between"><h3>虹彩研究ツリー</h3><strong id="research-points"></strong></div><div id="research-tree"></div></div>
       <div id="asc-pane-inherit" hidden><h3>虹彩継承</h3><p class="label">昇華時の累計EXP・SPを継承。SPは継承量と新記録による獲得量の大きい方を使用します。</p><div id="inherit-list"></div></div>
     </section>
+    <section class="card awakening-card" id="awakening-card"><div class="between"><h2>虹彩覚醒</h2><strong id="aw-currency"></strong></div><div class="asc-subnav aw-subnav"><button id="aw-tab-main" aria-pressed="true">覚醒・能力</button><button id="aw-tab-genes" aria-pressed="false">虹彩遺伝子</button><button id="aw-tab-inherit" aria-pressed="false">覚醒継承</button></div><div id="aw-pane-main"><p class="label">すべての条件を満たすと覚醒できます。初回3結晶、以後1結晶。条件達成時は自動転生・昇華を一時停止します。資金条件を目指す際は自動昇華をOFFにしてください。</p><p id="aw-conditions" style="white-space:pre-line"></p><button id="aw-btn">虹彩覚醒</button><div id="aw-list-main"></div></div><div id="aw-pane-genes" hidden><p id="aw-energy"></p><div id="aw-list-genes"></div></div><div id="aw-pane-inherit" hidden><p class="label">次回覚醒時に適用。端数切り捨て。</p><div id="aw-list-inherit"></div></div></section>
     <section class="card points-card" aria-label="虹ポイント強化">
       <div class="asc-subnav reb-subnav"><button id="reb-tab-main" aria-pressed="true">虹ポイント</button><button id="reb-tab-mastery" aria-pressed="false">虹彩熟練度</button><button id="reb-tab-skills" aria-pressed="false">転生技能</button></div><div id="reb-pane-main"><div class="between"><h2>虹ポイント</h2><strong id="points"></strong></div>
       <p class="label" id="point-info"></p>
@@ -151,6 +156,7 @@
 <button type="button" data-panel="bars" aria-pressed="true">基本</button>
 <button type="button" data-panel="points" aria-pressed="false">転生</button>
 <button type="button" data-panel="ascend" aria-pressed="false">昇華</button>
+<button type="button" data-panel="awaken" aria-pressed="false">覚醒</button>
 <button type="button" data-panel="auto" aria-pressed="false">自動化</button>
 <button type="button" data-panel="medals" aria-pressed="false">メダル</button>
 <button type="button" data-panel="titles" aria-pressed="false">称号</button>

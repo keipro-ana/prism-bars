@@ -48,7 +48,7 @@ const chargeIntervalSec = 300; // 5分
 const maxMedalTickets = 10;
 
 function isMedalEligible(m, s=state){
-  if(!m.unlockReq) return true;
+  if(!m.unlockReq||s.awakening?.count>0) return true;
   if(m.unlockReq==='rebirth') return (s.rebirthCount||0)>=1 || (s.ascensionCount||0)>=1 || ((s.medalCounts&&s.medalCounts[m.id])||0)>0;
   if(m.unlockReq==='ascension') return (s.ascensionCount||0)>=1 || ((s.medalCounts&&s.medalCounts[m.id])||0)>0;
   return true;
@@ -205,7 +205,7 @@ function renderMedals(){
   $('draw-1').disabled=Boolean(activeTrial)||tickets<1;
   $('draw-all').disabled=Boolean(activeTrial)||tickets<2;
   $('draw-all-sub').textContent=tickets>=2?tickets+'回まとめて引く':'2回以上で有効';
-  const sig=JSON.stringify([state.medalCounts,state.rebirthCount>0,state.ascensionCount>0,lastDrawItems]);
+  const sig=JSON.stringify([state.medalCounts,state.rebirthCount>0,state.ascensionCount>0,state.awakening?.count>0,lastDrawItems]);
   if(sig===lastMedalSig) return;
   lastMedalSig=sig;renderCollections();
   $('draw-result').innerHTML=lastDrawItems.map(item=>

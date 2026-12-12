@@ -1,0 +1,202 @@
+PASS RP growth square root 
+PASS RP promotion bonus C 
+PASS RP growth applies to actual increment 
+PASS initial render 
+PASS basic production 
+PASS log addition and subtraction 
+PASS old save migration 
+PASS reject invalid points 
+PASS reject overspent points 
+PASS rank limit 
+PASS huge rank gain is finite 
+PASS period never zero 
+PASS fast path exponent applied 
+PASS manual and auto quote match 
+PASS trial free after completion 
+PASS trial free on abort and reload 
+PASS trial timeout simulation clamped 
+PASS auto ascension priority 
+PASS auto rebirth paused before ascension target 
+PASS offline medal charge cap 
+PASS large medal multipliers remain finite in log 
+PASS large point MAX purchase terminates 
+PASS v5 huge gain round trip 
+PASS medal list not rebuilt on idle render 
+PASS free promotion with zero funds 
+PASS fixed 10 crosses promotion 
+PASS fixed 100 crosses multiple ranks 
+PASS bulk cost agrees with individual costs 
+PASS MAX stops at affordable rank 
+PASS MAX respects final rank cap 
+PASS auto both buys multiple ranks in one call 
+PASS auto level only stops at 60 
+PASS auto promotion only ignores manual mode 
+PASS insufficient funds leaves state intact 
+PASS B base promotion balance 
+PASS B recovery after five levels 
+PASS B cost and research values 
+PASS six trials and level boundaries 
+PASS multi-level peak survives spending 
+PASS replay cannot lower record or farm rewards 
+PASS abort no reward 
+PASS rewards only after return 
+PASS all six rewards 
+PASS manual trial disables automation 
+PASS gravity raises purchase cost 
+PASS color seal blocks seventh bar 
+PASS promotion seal blocks MAX and automation 
+PASS eternal seal removes boosts and freezes milestones 
+PASS trial permits rebirth but prevents ascend 
+PASS legacy reward preserved 
+PASS new levels save round trip 
+PASS collection master references valid 
+PASS collection requires every member 
+PASS collection tier boundaries 
+PASS all collection bonuses 
+PASS collection applied to actual formula 
+PASS new medals save round trip 
+PASS collection sealed in eternal trial 
+PASS rebirth history persists and resets peak 
+PASS history last ten and best preserved 
+PASS time mode boundaries 
+PASS manual and locked modes never trigger 
+PASS previous mode fallback and threshold 
+PASS efficiency sustained drop required 
+PASS efficiency recovery clears hold 
+PASS efficiency cannot count offline gap as sustained decline 
+PASS new settings and history save round trip 
+PASS old save defaults to points 
+PASS automatic time mode executes rebirth 
+PASS history survives ascension 
+PASS all medal portrait files exist 
+PASS unowned portraits are hidden 
+PASS medal list has all portraits 
+PASS collection portraits show member counts 
+PASS detail shows owned art and effect 
+PASS draw result has art 
+PASS rebirth settings appear once inside stage four 
+PASS rebirth settings hidden before unlock 
+PASS rebirth mode fields are exclusive 
+PASS rebirth mode rendering preserves stored values 
+PASS achievement definitions and thresholds 
+PASS achievement threshold equality and multi-tier 
+PASS achievement actual payout log 
+PASS peak funds survives purchase 
+PASS bulk counts levels and promotions exactly 
+PASS rebirth records cumulative points and time 
+PASS ascension carries lifetime records and adds shards 
+PASS old save lower bound migration 
+PASS achievement invalid record sanitized 
+PASS achievement save roundtrip 
+PASS trial freezes achievements and seal disables reward 
+PASS trial clear updates trial achievement only 
+PASS medal collection achievements 
+PASS achievement screen contains all names 
+PASS automation unlocks on first rebirth and persists 
+PASS automation rank thresholds all ten colors 
+PASS old save first rebirth unlock migration 
+PASS first rebirth automatic bar upgrade works 
+PASS automation notice first rebirth and new card 
+PASS opening automation clears tab but keeps NEW 
+PASS new unlock after viewing triggers again 
+PASS enable acknowledges NEW permanently even after disabling 
+PASS seven automation unlock notifications 
+PASS notification save and reload preserves seen and ack 
+PASS old save migration acknowledges enabled functions 
+PASS rebirth and ascension retain notification state 
+PASS trial does not consume or generate main notices 
+PASS notification data sanitized 
+PASS active automation panel clears tab notice only 
+PASS research locked before ascension 
+PASS research reward first and subsequent ascensions 
+PASS research all one-time rewards 
+PASS research prerequisite and affordability 
+PASS research reset returns points 
+PASS research save migration and sanitization 
+PASS research persists across rebirth and initial bars 
+PASS research persists across ascension 
+PASS research discount applied to actual quote 
+PASS research disabled in trial and restored 
+PASS research medal charge boost 
+PASS research double medal draw uses one ticket 
+PASS research rarity focus does not guarantee UR 
+PASS research adaptive target mean 
+PASS research auto draw opt-in 
+PASS research all nodes attainable 
+PASS research render and notice acknowledgement 
+PASS shard reward fixed independent of funds 
+PASS trial shard thresholds and cap 
+PASS medal shard thresholds and bounded repeats 
+PASS collection shard bonus and types 
+PASS achievement shard bonus uses completed stages 
+PASS final research nodes each add one crystal and reset removes it 
+PASS old auto target ignored and delay preserved 
+PASS trial cannot award crystals 
+PASS existing shards and upgrade levels preserved 
+PASS breakdown display and no target input 
+PASS ascension subtabs toggle panes 
+PASS trial subtab toggles all three panes 
+PASS trial notice only acknowledged when visible and persists 
+PASS trial summary and locked state 
+PASS hidden research subtab does not acknowledge notice 
+PASS research remains locked before first ascension 
+PASS mastery first rebirth and local SP 
+PASS mastery bulk XP and cap 
+PASS skills spend and caps 
+PASS mastery retained on rebirth then cleared on ascension 
+PASS mastery save migration and trial isolation 
+PASS mastery tab switching 
+PASS initial levels cannot cause instant rebirth loop 
+PASS legacy pre-ascension count grants local SP only 
+PASS skill buttons survive mastery XP updates 
+PASS skill panel updates on spending and resets 
+PASS SP difference and no repeat farming 
+PASS SP cost boundary 
+PASS legacy SP migration excludes prior ascension history 
+PASS SP automatic rebirth and ascension reset 
+PASS training medal caps and collection bonuses 
+PASS training SP retroactive, no repeat, save retains boosted spend 
+PASS training XP and research applied 
+PASS training medals locked until correct stage 
+PASS inheritance costs and unlock 
+PASS partial inheritance and SP floor 
+PASS full inheritance retains fractional XP and skills after save 
+PASS repeated ascension cannot accumulate SP and medal bonus remains correct 
+PASS inheritance auto spending and fourth tab 
+PASS inheritance notice and trial isolation 
+PASS automation research retains only 10 percent unspent PP on ascension 
+PASS ascension without automation research retains no PP 
+PASS fast tuning starts only on rebirth and doubles speed 
+PASS fast tuning persists on save and expires across 30 second boundary 
+PASS fast tuning stops when research reset and not restarted by repurchase 
+PASS fast tuning does not carry into ascension or trials 
+PASS auto skill locked until first ascension and off by default 
+PASS auto skill balanced and budget cap 
+PASS auto skill priority and fallback 
+PASS auto skill all caps and trial isolation 
+PASS auto skill saves settings across ascension and reload 
+PASS auto skill runs in automation and displays controls 
+PASS automation tabs group all seven cards and switch visibility 
+PASS automation notices cleared only for visible group and persisted 
+PASS automation tab switching does not alter settings 
+PASS ascension statistics count across rebirth and reset on ascension 
+PASS ascension stats ignore trial time 
+PASS ascension stats save round trip and old save partial 
+PASS ascension stats weighted mean and partial exclusion 
+PASS ascension stats history capped and lifetime best preserved 
+PASS ascension stats auto ascension and history tabs 
+PASS trial rebirth local growth and full restoration 
+PASS color seal rebirth uses six bars and cannot train sealed bars 
+PASS trial automatic rebirth and skill allocation 
+PASS sealed trial 600 seconds permits automation but no external bonuses 
+PASS trial peak and reward survive local rebirth and timer 
+PASS trial SP record and point upgrades are local 
+PASS awakening six gates and first reward 
+PASS awakening reset retains lifetime records medals and settings 
+PASS repeat awakening partial inheritance and permanent genes 
+PASS gene generation costs and persistence across rebirth and ascension 
+PASS awakening abilities shard discount and early automation 
+PASS awakening trial isolation and duration 
+PASS awakening ready prevents automatic ascension and rebirth 
+PASS awakening subtab and old save migration 
+201/201 passed
