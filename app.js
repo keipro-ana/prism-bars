@@ -100,7 +100,7 @@ const autoStages = [
     id: 'autoRebirth',
     name: '④ 自動転生',
     unlockText: '解放条件：全10色のバーを5回昇格',
-    desc: '転生可能かつ指定した目標ポイント以上に達すると、自動で転生を実行して周回します。',
+    desc: '転生可能かつ選択した判定条件を満たすと、自動で転生します。',
     rebirthPct: 30,
     checkCondition: s => allBarsRankAtLeast(s.bars, 5),
     checkUnlock: s => isAutoStageUnlocked(s, 'autoRebirth')
@@ -321,7 +321,15 @@ function updateRebirthEfficiency(dtMs){
 }
 function rebirthCondition(raw){const c=normalizeRebirthConfig(raw),r=rebirthReward(),st=state.rebirthStats??=cleanRebirthStats();if(!canRebirth()||c.rebirthMode==='manual')return false;
  switch(c.rebirthMode){case 'time':return state.runTime>=c.rebirthSeconds;case 'previous':return r>=Math.max(1,Math.ceil((st.history.at(-1)?.points??raw.rebirthTargetPoints??1)* (st.history.length?c.rebirthPreviousMultiplier:1)));case 'efficiency':return state.runTime>=c.rebirthMinSeconds&&r>=c.rebirthMinPoints&&st.peak>0&&currentEfficiency()<=st.peak*c.rebirthEfficiencyPct/100&&st.below>=c.rebirthHoldSeconds;default:return r>=Math.max(1,Number(raw.rebirthTargetPoints)||1);}}
-function rebirthConfigHtml(raw){const c=normalizeRebirthConfig(raw);return '<div class="auto-item unlocked"><b>自動転生の判定方式</b><select data-auto-select="rebirthMode" aria-label="転生方式">'+[['points','ポイント指定'],['time','時間指定'],['previous','前回比較'],['efficiency','効率優先'],['manual','手動']].map(([k,n])=>'<option value="'+k+'"'+(k===c.rebirthMode?' selected':'')+'>'+n+'</option>').join('')+'</select><div class="eff-config">'+(c.rebirthMode==='time'?[['rebirthSeconds','周回秒数']]:c.rebirthMode==='previous'?[['rebirthPreviousMultiplier','前回の倍率']]:c.rebirthMode==='efficiency'?[['rebirthMinSeconds','最低周回秒数'],['rebirthEfficiencyPct','ピーク比 %'],['rebirthHoldSeconds','低下継続秒数'],['rebirthMinPoints','最低獲得pt']]:[]).map(([k,n])=>'<label>'+n+' <input type="number" step="any" data-auto-num="'+k+'" value="'+c[k]+'"></label>').join('')+'</div><small>従来の目標ptはポイント指定と初回の前回比較に使用。待機msは全自動方式に適用。</small></div>';}
+function rebirthConfigHtml(raw){
+  const c=normalizeRebirthConfig(raw);
+  const fields={points:[['rebirthTargetPoints','目標獲得ポイント','pt',1,1]],time:[['rebirthSeconds','目標周回時間','秒',1,1]],previous:[['rebirthPreviousMultiplier','前回獲得ポイントの倍率','倍',.1,.1],['rebirthTargetPoints','初回目標ポイント','pt',1,1]],efficiency:[['rebirthMinSeconds','最低周回時間','秒',1,1],['rebirthEfficiencyPct','ピーク比','%',1,1],['rebirthHoldSeconds','低下継続時間','秒',.1,.1],['rebirthMinPoints','最低獲得ポイント','pt',1,1]],manual:[]};
+  const options=[['points','ポイント指定'],['time','時間指定'],['previous','前回比較'],['efficiency','効率優先'],['manual','手動']];
+  const rows=[...fields[c.rebirthMode]];
+  if(c.rebirthMode!=='manual') rows.push(['autoRebirthDelayMs','転生待機時間','ms',0,50]);
+  const value=k=>k==='rebirthTargetPoints'?Math.max(1,Number(raw[k])||1):k==='autoRebirthDelayMs'?Math.max(0,Number(raw[k])||0):c[k];
+  return '<div class="rebirth-config"><label class="rebirth-mode-label">判定方式 <select class="auto-sub-select" data-auto-select="rebirthMode" aria-label="転生方式">'+options.map(([k,n])=>'<option value="'+k+'"'+(k===c.rebirthMode?' selected':'')+'>'+n+'</option>').join('')+'</select></label><div class="eff-config">'+rows.map(([k,n,u,min,step])=>'<label><span>'+n+'</span><span class="rebirth-input-wrap"><input type="number" class="auto-num-input" min="'+min+'" step="'+step+'" data-auto-num="'+k+'" value="'+value(k)+'" aria-label="'+n+'"><span>'+u+'</span></span></label>').join('')+'</div>'+(c.rebirthMode==='manual'?'<small>自動転生は実行されません。</small>':'')+'</div>';
+}
 let lastEfficiencyHistorySig='';
 function renderRebirthEfficiency(){const el=$('eff-current');if(!el)return;const st=state.rebirthStats??=cleanRebirthStats(),h=st.history,rate=currentEfficiency(),avg=h.length?h.reduce((a,x)=>a+x.points,0)/h.reduce((a,x)=>a+x.sec,0):0,prev=h.at(-1),fmt=n=>Number.isFinite(n)?n.toLocaleString('ja-JP',{maximumFractionDigits:3}):'--';
  el.textContent=activeTrial?'試練中は集計対象外':formatDuration(state.runTime)+' / '+(canRebirth()?rebirthReward():0)+' pt';$('eff-rate').textContent=fmt(rate)+' pt/s';$('eff-peak').textContent=fmt(st.peak)+' pt/s';$('eff-average').textContent=fmt(avg)+' pt/s';$('eff-best').textContent=fmt(st.best)+' pt/s';$('eff-prev').textContent=prev?fmt(prev.points/prev.sec)+' pt/s（'+(rate>=prev.points/prev.sec?'+':'')+fmt((rate/(prev.points/prev.sec)-1)*100)+'%）':'--';
@@ -1179,9 +1187,7 @@ function renderAutomation(){
                     '<select class="auto-sub-select" data-auto-select="pointStrategy" aria-label="ポイント配分方針">' + opts + '</select>';
     } else if(st.id === 'autoRebirth'){
       const on = Boolean(cfg.autoRebirth);
-      controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoRebirth" aria-pressed="' + on + '">' + (on ? '自動転生 ON' : '自動転生 OFF') + '</button>' +
-                    '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="rebirthTargetPoints" min="1" step="1" value="' + targetPts + '" aria-label="自動転生の目標ポイント"> pt以上で</label>' +
-                    '<label class="auto-target-wrap"><input type="number" class="auto-num-input" data-auto-num="autoRebirthDelayMs" min="0" step="50" value="' + rebirthDelayMs + '" aria-label="自動転生の待機ミリ秒"> ms待機して転生</label>';
+      controlHtml = '<button type="button" class="auto-toggle" data-auto-key="autoRebirth" aria-pressed="' + on + '">' + (on ? '自動転生 ON' : '自動転生 OFF') + '</button>' + rebirthConfigHtml(cfg);
     }
     return '<div class="auto-item' + (unlocked ? ' unlocked' : '') + '">' +
       '<div class="auto-top"><span class="auto-name">' + st.name + '</span><span class="bonus-chip">転生 +' + st.rebirthPct + '%</span></div>' +
@@ -1226,7 +1232,6 @@ function renderAutomation(){
   '</div>';
 
   list.innerHTML = stageCardsHtml + ascCardHtml + ascSpendCardHtml;
-  if(autoStages[3].checkUnlock(state)) list.innerHTML += rebirthConfigHtml(cfg);
 }
 
 $('auto-list').addEventListener('click', e => {

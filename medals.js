@@ -70,8 +70,22 @@ function collectionBonuses(s){
  case 'cost':b.costReduction+=n*v;break;case 'shard':b.shardLog+=n*Math.log10(v);break;case 'exp':b.expBonus+=n*v;break;}}
  return b;
 }
+// Portraits are presentation only; medal IDs and save format are unchanged.
+function medalPortrait(m,owned,extra=''){
+ return '<span class="medal-portrait portrait-'+m.rarity+(owned?'':' portrait-hidden')+' '+extra+'"><img src="images/medals/'+m.id+'.webp" alt="" loading="lazy" decoding="async" width="512" height="512"></span>';
+}
+function medalDetailButton(m,count,extra=''){
+ return '<button type="button" class="medal-art-button '+extra+'" data-medal-detail="'+m.id+'" aria-label="'+m.name+'の詳細">'+medalPortrait(m,count>0)+'</button>';
+}
 function renderCollections(){const el=$('collection-list');if(!el)return;
- el.innerHTML=medalCollections.map(c=>{const lv=collectionLevel(c,state),next=collectionThresholds[lv];return '<details class="collection-item"><summary>'+c[0]+' — '+lv+'/6段階</summary><p>'+c[4]+' / 段階（'+(next?'次：全員 '+next+' 枚':'全達成')+'）</p><p>'+c[1].map(id=>medals.find(m=>m.id===id).name+' ×'+(state.medalCounts?.[id]||0)).join(' ／ ')+'</p><p>'+collectionThresholds.map((n,i)=>(i<lv?'✓ ':'○ ')+n+'枚').join('　')+'</p></details>';}).join('');
+ const opened=new Set(Array.from(el.querySelectorAll?.('details[open]')||[]).map(d=>d.dataset.collection));
+ el.innerHTML=medalCollections.map((c,i)=>{const lv=collectionLevel(c,state),next=collectionThresholds[lv];return '<details class="collection-item" data-collection="'+i+'"'+(opened.has(String(i))?' open':'')+'><summary>'+c[0]+' — '+lv+'/6段階</summary><p>'+c[4]+' / 段階（'+(next?'次：全員 '+next+' 枚':'全達成')+'）</p><div class="collection-portraits">'+c[1].map(id=>{const m=medals.find(m=>m.id===id),n=state.medalCounts?.[id]||0;return '<div>'+medalDetailButton(m,n)+'<span>'+m.name+'</span><b>×'+n+'</b></div>';}).join('')+'</div><p>'+collectionThresholds.map((n,i)=>(i<lv?'✓ ':'○ ')+n+'枚').join('　')+'</p></details>';}).join('');
+}
+function showMedalDetail(id){
+ const m=medals.find(v=>v.id===id);if(!m)return;
+ const n=state.medalCounts?.[id]||0,dialog=$('medal-detail-dialog');
+ $('medal-detail-body').innerHTML=medalPortrait(m,n>0,'portrait-large')+'<h2>'+m.name+' <span class="rarity-badge r-'+m.rarity+'">'+m.rarity+'</span></h2><p>'+m.title+'</p><strong>所持 '+n+' 枚</strong><p>'+m.effText+'</p>'+(!isMedalEligible(m,state)?'<p>'+m.lockLabel+'</p>':'');
+ if(!dialog.open && typeof dialog.showModal==='function')dialog.showModal();
 }
 
 function medalBonuses(s){
@@ -171,7 +185,7 @@ function renderMedals(){
   if(sig===lastMedalSig) return;
   lastMedalSig=sig;renderCollections();
   $('draw-result').innerHTML=lastDrawItems.map(item=>
-    '<div class="draw-pill'+(item.isNew?' is-new':'')+'">'+
+    '<div class="draw-pill draw-r-'+item.medal.rarity+(item.isNew?' is-new':'')+'">'+medalDetailButton(item.medal,item.count,'draw-art')+
       '<span><span class="rarity-badge r-'+item.medal.rarity+'">'+item.medal.rarity+'</span><b>'+item.medal.name+'</b></span>'+
       '<span>'+(item.isNew?'NEW · ':'')+'×'+item.count+'</span>'+
     '</div>'
@@ -195,13 +209,16 @@ function renderMedals(){
     const eligible=isMedalEligible(m,state);
     const lockTag=!eligible && m.lockLabel ? ' <span class="ms-tag">'+m.lockLabel+'</span>' : '';
     return '<div class="medal-item'+(c>0?' owned':'')+(!eligible?' locked-medal':'')+'">'+
-      '<div class="medal-top"><span class="medal-name"><span class="rarity-badge r-'+m.rarity+'">'+m.rarity+'</span>'+m.name+lockTag+'</span><span class="medal-cnt">'+(eligible?'×'+c:'未解禁')+'</span></div>'+
-      '<div class="medal-eff">'+m.effText+'</div>'+
+      medalDetailButton(m,c)+'<div class="medal-copy"><div class="medal-top"><span class="medal-name"><span class="rarity-badge r-'+m.rarity+'">'+m.rarity+'</span>'+m.name+lockTag+'</span><span class="medal-cnt">'+(eligible?'×'+c:'未解禁')+'</span></div>'+
+      '<div class="medal-eff">'+m.effText+'</div></div>'+
     '</div>';
   }).join('');
 }
 
 function bindMedalEvents(){
+  for(const id of ['medal-list','collection-list','draw-result']) $(id).addEventListener('click',e=>{const b=e.target.closest?.('[data-medal-detail]');if(b)showMedalDetail(b.dataset.medalDetail);});
+  $('medal-detail-close').onclick=()=>$('medal-detail-dialog').close();
+  $('medal-detail-dialog').addEventListener('click',e=>{if(e.target===$('medal-detail-dialog'))e.target.close();});
   $('draw-1').onclick=()=>{
     sync();
     if(!drawMedals(1).length) return;
