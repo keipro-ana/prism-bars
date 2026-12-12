@@ -117,7 +117,7 @@ function tickMedalCharge(dt, notify=true){
     state.medalChargeSec=0;
     return;
   }
-  state.medalChargeSec=(state.medalChargeSec||0)+dt;
+  state.medalChargeSec=(state.medalChargeSec||0)+dt*researchChargeRate();
   let gained=0;
   while(state.medalChargeSec>=chargeIntervalSec && (state.medalTickets||0)<maxMedalTickets){
     state.medalChargeSec-=chargeIntervalSec;
@@ -133,11 +133,13 @@ function tickMedalCharge(dt, notify=true){
 }
 
 function rollSingleMedal(){
-  const pool=eligibleMedals(state);
-  const weightSum=pool.reduce((sum,m)=>sum+m.weight,0);
+  const all=eligibleMedals(state);
+  const pool=all;
+  const weight=m=>m.weight*(researchHas('e3')&&m.rarity===state.research.rarity?2:1);
+  const weightSum=pool.reduce((sum,m)=>sum+weight(m),0);
   let r=Math.random()*weightSum;
   for(const m of pool){
-    r-=m.weight;
+    r-=weight(m);
     if(r<=0) return m;
   }
   return pool.at(-1);
@@ -151,11 +153,14 @@ function drawMedals(times){
   state.medalTickets=avail-count;
   const results=[];
   for(let k=0;k<count;k++){
+    const rolls=researchHas('e2')&&Math.random()<.1?2:1;
+    for(let j=0;j<rolls;j++){
     const m=rollSingleMedal();
     const prev=state.medalCounts[m.id]||0;
     const next=safeCurrency(prev+1);
     state.medalCounts[m.id]=next;
     results.push({ medal:m, count:next, isNew:prev===0 });
+    }
   }
   updateAchievements();
   lastDrawItems=results;
@@ -177,7 +182,7 @@ function renderMedals(){
   const full=tickets>=maxMedalTickets;
   $('medal-total').textContent=mb.totalCount+' 枚';
   $('charge-stocks').textContent='抽選権：'+tickets+' / '+maxMedalTickets+' 回';
-  $('charge-timer').textContent=full?'ストック満タン':'次のチャージまで '+formatTimer(chargeIntervalSec-charged);
+  $('charge-timer').textContent=full?'ストック満タン':'次のチャージまで '+formatTimer((chargeIntervalSec-charged)/researchChargeRate());
   $('charge-fill').style.transform='scaleX('+(full?1:Math.min(1,charged/chargeIntervalSec))+')';
   $('draw-1').disabled=Boolean(activeTrial)||tickets<1;
   $('draw-all').disabled=Boolean(activeTrial)||tickets<2;
