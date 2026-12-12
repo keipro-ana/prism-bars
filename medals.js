@@ -4,20 +4,20 @@ const medals = [
   // N (1-2面帯)
   { id:'rumia', name:'ルーミア', title:'宵闇の妖怪', rarity:'N', weight:100, effText:'1枚につき全バー周期 ×0.992', speedMul:0.992, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'cirno', name:'チルノ', title:'湖上の氷精', rarity:'N', weight:100, effText:'1枚につき満タン加算 +1.5%', speedMul:1, incMul:1.015, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'daiyousei', name:'大妖精', title:'森の小さな妖精', rarity:'N', weight:100, effText:'1枚につき獲得資金 +3%', speedMul:1, incMul:1, fundsMul:1.03, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'daiyousei', name:'大妖精', title:'森の小さな妖精', rarity:'N', weight:100, effText:'1枚につき獲得霊力 +3%', speedMul:1, incMul:1, fundsMul:1.03, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'chen', name:'橙', title:'仙人の式神', rarity:'N', weight:100, effText:'1枚につき強化費用 -1.5%', speedMul:1, incMul:1, fundsMul:1, costDisc:0.985, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   // R (3-4面帯)
   { id:'meiling', name:'紅美鈴', title:'紅魔館の門番', rarity:'R', weight:45, effText:'1枚につき全バー周期 ×0.985', speedMul:0.985, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'patchouli', name:'パチュリー', title:'動かない大図書館', rarity:'R', weight:45, effText:'1枚につき満タン加算 +3.5%', speedMul:1, incMul:1.035, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'alice', name:'アリス', title:'七色の人形遣い', rarity:'R', weight:45, effText:'1枚につき獲得資金 +6%', speedMul:1, incMul:1, fundsMul:1.06, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'alice', name:'アリス', title:'七色の人形遣い', rarity:'R', weight:45, effText:'1枚につき獲得霊力 +6%', speedMul:1, incMul:1, fundsMul:1.06, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'youmu', name:'魂魄妖夢', title:'半人半霊の庭師', rarity:'R', weight:45, effText:'1枚につき全バー周期 ×0.982', speedMul:0.982, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   // SR (5面・中ボス〜ボス帯)
   { id:'sakuya', name:'十六夜咲夜', title:'完全で瀟洒な従者', rarity:'SR', weight:18, effText:'1枚につき全バー周期 ×0.975', speedMul:0.975, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'sanae', name:'東風谷早苗', title:'現人神の巫女', rarity:'SR', weight:18, effText:'1枚につき獲得資金 +12%', speedMul:1, incMul:1, fundsMul:1.12, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'sanae', name:'東風谷早苗', title:'現人神の巫女', rarity:'SR', weight:18, effText:'1枚につき獲得霊力 +12%', speedMul:1, incMul:1, fundsMul:1.12, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'reisen', name:'鈴仙', title:'狂気の月の兎', rarity:'SR', weight:18, effText:'1枚につき昇格加算倍率 +0.05', speedMul:1, incMul:1, fundsMul:1, costDisc:1, rankBonus:0.05, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'satori', name:'古明地さとり', title:'怨霊も恐れぬ心を読む少女', rarity:'SR', weight:18, effText:'1枚につき満タン加算 +7%', speedMul:1, incMul:1.07, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   // UR (6面・EXボス帯 / 転生・昇華解禁枠含む)
-  { id:'remilia', name:'レミリア', title:'永遠に紅い幼き月', rarity:'UR', weight:6, effText:'1枚につき資金 +20% · 昇格加算 +0.08', speedMul:1, incMul:1, fundsMul:1.2, costDisc:1, rankBonus:0.08, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'remilia', name:'レミリア', title:'永遠に紅い幼き月', rarity:'UR', weight:6, effText:'1枚につき霊力 +20% · 昇格加算 +0.08', speedMul:1, incMul:1, fundsMul:1.2, costDisc:1, rankBonus:0.08, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'flandre', name:'フランドール', title:'悪魔の妹', rarity:'UR', weight:6, effText:'1枚につき満タン加算 +15%', speedMul:1, incMul:1.15, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'yuyuko', name:'西行寺幽々子', title:'冥界の亡霊少女', rarity:'UR', weight:6, unlockReq:'rebirth', lockLabel:'転生後に排出解放', effText:'1枚につき転生獲得 +1 pt', speedMul:1, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:1, shardMul:1, expBonus:0 },
   { id:'yukari', name:'八雲紫', title:'境界に棲む妖怪', rarity:'UR', weight:6, unlockReq:'rebirth', lockLabel:'転生後に排出解放', effText:'1枚につき周期 ×0.96 · 転生 +1 pt', speedMul:0.96, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:1, shardMul:1, expBonus:0 },
@@ -27,9 +27,9 @@ const medals = [
   { id:'okina', name:'摩多羅隠岐奈', title:'究極の絶対秘神', rarity:'UR', weight:5, unlockReq:'ascension', lockLabel:'昇華後に排出解放', effText:'1枚につき獲得指数 +0.015 · 10枚所持で結晶 +1（上限+1）', speedMul:1, incMul:1, fundsMul:1, costDisc:1, rankBonus:0, rebirthBonus:0, shardMul:1, expBonus:0.015 },
   {"id": "ran", "name": "八雲藍", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき周期 ×0.99", "speedMul": 0.99, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
   {"id": "koishi", "name": "古明地こいし", "title": "", "rarity": "UR", "weight": 6, "effText": "1枚につき満タン加算 ×1.05", "speedMul": 1, "incMul": 1.05, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "ascension", "lockLabel": "昇華後に排出解放"},
-  {"id": "rin", "name": "火焔猫燐", "title": "", "rarity": "R", "weight": 45, "effText": "1枚につき獲得資金 ×1.03", "speedMul": 1, "incMul": 1, "fundsMul": 1.03, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+  {"id": "rin", "name": "火焔猫燐", "title": "", "rarity": "R", "weight": 45, "effText": "1枚につき獲得霊力 ×1.03", "speedMul": 1, "incMul": 1, "fundsMul": 1.03, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
   {"id": "utsuho", "name": "霊烏路空", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき満タン加算 ×1.04", "speedMul": 1, "incMul": 1.04, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
-  {"id": "kanako", "name": "八坂神奈子", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき獲得資金 ×1.06", "speedMul": 1, "incMul": 1, "fundsMul": 1.06, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
+  {"id": "kanako", "name": "八坂神奈子", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき獲得霊力 ×1.06", "speedMul": 1, "incMul": 1, "fundsMul": 1.06, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
   {"id": "suwako", "name": "洩矢諏訪子", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき周期 ×0.985", "speedMul": 0.985, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
   {"id": "reimu", "name": "博麗霊夢", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき強化費用 ×0.99", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 0.99, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
   {"id": "marisa", "name": "霧雨魔理沙", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき満タン加算 ×1.035", "speedMul": 1, "incMul": 1.035, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
@@ -67,7 +67,7 @@ const medalCollections=[
  ['八雲一家',['yukari','ran','chen'],'cost',.1,'昇格費用指数 -0.1'],
  ['永遠亭',['eirin','kaguya','reisen'],'shard',1,'昇華結晶 +1 / 3段階（最大+2）'],
  ['地霊殿',['satori','koishi','rin','utsuho'],'inc',1.10,'満タン加算 ×1.10'],
- ['守矢神社',['sanae','kanako','suwako'],'funds',1.10,'獲得資金 ×1.10'],
+ ['守矢神社',['sanae','kanako','suwako'],'funds',1.10,'獲得霊力 ×1.10'],
  ['幻想郷の主人公',['reimu','marisa'],'exp',.005,'獲得指数 +0.005'],
  ['修練の導き手',['keine','mokou','byakuren'],'mastery',.1,'熟練度EXP +10%'],
  ['技能の探求者',['nitori','mamizou','miko'],'skill',.05,'SP +5%'],
@@ -217,7 +217,7 @@ function renderMedals(){
   const chips=[
     '<span class="bonus-chip">メダル周期 ×'+mb.speedMul.toFixed(3)+'</span>',
     '<span class="bonus-chip">メダル加算 ×'+moneyLog(mb.incLog)+'</span>',
-    '<span class="bonus-chip">メダル資金 ×'+moneyLog(mb.fundsLog)+'</span>'
+    '<span class="bonus-chip">メダル霊力 ×'+moneyLog(mb.fundsLog)+'</span>'
   ];
   if(medalShardBonus(state)+collectionShardBonus(state)>0) chips.push('<span class="bonus-chip">特定メダル・永遠亭 結晶 +'+(medalShardBonus(state)+collectionShardBonus(state))+'</span>');
   if(mb.expBonus>0) chips.push('<span class="bonus-chip">獲得指数 +'+mb.expBonus.toFixed(3)+'</span>');

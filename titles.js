@@ -1,35 +1,35 @@
 'use strict';
 
 const milestones = [
-  { id:'unlock_5', name:'五色の兆し', desc:'5色目の紫バーを解放する', rewardText:'全バー周期 ×0.97', speedMul:0.97, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'funds_1e6', name:'百万の煌めき', desc:'資金 1.000e+6 に到達する', rewardText:'満タン加算 ×1.15', speedMul:1, incMul:1.15, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'unlock_10', name:'虹彩の架け橋', desc:'全10色の虹バーを解放する', rewardText:'全バー周期 ×0.95', speedMul:0.95, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'funds_1e10', name:'百億のスペクトル', desc:'資金 1.000e+10 に到達する', rewardText:'満タン加算 ×1.25', speedMul:1, incMul:1.25, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'first_promo', name:'昇華の瞬き', desc:'いずれかのバーを1回昇格する', rewardText:'満タン加算 ×1.30', speedMul:1, incMul:1.3, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'rebirth_1', name:'輪廻のプリズム', desc:'転生を1回行う', rewardText:'転生獲得 +1 pt', speedMul:1, incMul:1, rebirthBonus:1, shardMul:1, expBonus:0 },
-  { id:'all_promo_1', name:'十色の昇華', desc:'全10色のバーをそれぞれ1回昇格する', rewardText:'全バー周期 ×0.95', speedMul:0.95, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'funds_1e18', name:'百京の波動', desc:'資金 1.000e+18 に到達する', rewardText:'全バー周期 ×0.94', speedMul:0.94, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'promo_5', name:'調律の達人', desc:'累計昇格回数が5回に到達する', rewardText:'満タン加算 ×1.50', speedMul:1, incMul:1.5, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'all_promo_2', name:'二重の虹輪', desc:'全10色のバーをそれぞれ2回昇格する', rewardText:'満タン加算 ×1.35', speedMul:1, incMul:1.35, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'rebirth_5', name:'万華の継承者', desc:'転生を累計5回行う', rewardText:'転生獲得 +2 pt', speedMul:1, incMul:1, rebirthBonus:2, shardMul:1, expBonus:0 },
-  { id:'all_promo_4', name:'四重の極光', desc:'全10色のバーをそれぞれ4回昇格する', rewardText:'全バー周期 ×0.93 · 転生獲得 +1 pt', speedMul:0.93, incMul:1, rebirthBonus:1, shardMul:1, expBonus:0 },
-  { id:'points_25', name:'虹彩の超越者', desc:'累計虹ポイントが25 ptに到達する', rewardText:'全バー周期 ×0.92 · 満タン加算 ×1.50', speedMul:0.92, incMul:1.5, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'all_promo_6', name:'六極の天蓋', desc:'全10色のバーをそれぞれ6回昇格する', rewardText:'満タン加算 ×1.80 · 転生獲得 +2 pt', speedMul:1, incMul:1.8, rebirthBonus:2, shardMul:1, expBonus:0 },
-  // 虹彩昇華（プリズム炉心）対応マイルストーン
-  { id:'ascend_1', name:'炉心の点火者', desc:'虹彩昇華を1回実行する', rewardText:'全バー周期 ×0.94', speedMul:0.94, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
-  { id:'funds_1e150', name:'百五十桁の境界', desc:'資金 1.000e+150 に到達する', rewardText:'満タン獲得指数 +0.02', speedMul:1, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0.02 },
-  { id:'ascend_5', name:'次元の錬金術師', desc:'虹彩昇華を累計5回実行する', rewardText:'転生獲得 +3 pt', speedMul:1, incMul:1, rebirthBonus:3, shardMul:1, expBonus:0 },
-  { id:'all_promo_10', name:'十極のプリズム炉心', desc:'全10色のバーをそれぞれ10回昇格する', rewardText:'満タン獲得指数 +0.04', speedMul:1, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0.04 }
+  { id:'unlock_5', name:'五色の霊符', desc:'5色目の紫バーを解放する', rewardText:'全バー周期 ×0.97', speedMul:0.97, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'funds_1e6', name:'人里の霊力', desc:'霊力 1.000e+6 に到達する', rewardText:'満タン加算 ×1.15', speedMul:1, incMul:1.15, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'unlock_10', name:'幻想への架け橋', desc:'全10色の虹バーを解放する', rewardText:'全バー周期 ×0.95', speedMul:0.95, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'funds_1e10', name:'星屑の魔力', desc:'霊力 1.000e+10 に到達する', rewardText:'満タン加算 ×1.25', speedMul:1, incMul:1.25, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'first_promo', name:'弾幕開花', desc:'いずれかのバーを1回昇格する', rewardText:'満タン加算 ×1.30', speedMul:1, incMul:1.3, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'rebirth_1', name:'冥界の輪廻', desc:'転生を1回行う', rewardText:'転生獲得 +1 pt', speedMul:1, incMul:1, rebirthBonus:1, shardMul:1, expBonus:0 },
+  { id:'all_promo_1', name:'十色の弾幕', desc:'全10色のバーをそれぞれ1回昇格する', rewardText:'全バー周期 ×0.95', speedMul:0.95, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'funds_1e18', name:'妖怪の山の波動', desc:'霊力 1.000e+18 に到達する', rewardText:'全バー周期 ×0.94', speedMul:0.94, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'promo_5', name:'式神の使い手', desc:'累計昇格回数が5回に到達する', rewardText:'満タン加算 ×1.50', speedMul:1, incMul:1.5, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'all_promo_2', name:'二重結界', desc:'全10色のバーをそれぞれ2回昇格する', rewardText:'満タン加算 ×1.35', speedMul:1, incMul:1.35, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'rebirth_5', name:'幻想の継承者', desc:'転生を累計5回行う', rewardText:'転生獲得 +2 pt', speedMul:1, incMul:1, rebirthBonus:2, shardMul:1, expBonus:0 },
+  { id:'all_promo_4', name:'四重結界', desc:'全10色のバーをそれぞれ4回昇格する', rewardText:'全バー周期 ×0.93 · 転生獲得 +1 pt', speedMul:0.93, incMul:1, rebirthBonus:1, shardMul:1, expBonus:0 },
+  { id:'points_25', name:'境界を越える者', desc:'累計虹ポイントが25 ptに到達する', rewardText:'全バー周期 ×0.92 · 満タン加算 ×1.50', speedMul:0.92, incMul:1.5, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'all_promo_6', name:'六道の結界', desc:'全10色のバーをそれぞれ6回昇格する', rewardText:'満タン加算 ×1.80 · 転生獲得 +2 pt', speedMul:1, incMul:1.8, rebirthBonus:2, shardMul:1, expBonus:0 },
+  // 虹彩昇華（幻想の炉心）対応マイルストーン
+  { id:'ascend_1', name:'地底の炉心', desc:'虹彩昇華を1回実行する', rewardText:'全バー周期 ×0.94', speedMul:0.94, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
+  { id:'funds_1e150', name:'百五十桁の結界', desc:'霊力 1.000e+150 に到達する', rewardText:'満タン獲得指数 +0.02', speedMul:1, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0.02 },
+  { id:'ascend_5', name:'魔法の森の錬金術師', desc:'虹彩昇華を累計5回実行する', rewardText:'転生獲得 +3 pt', speedMul:1, incMul:1, rebirthBonus:3, shardMul:1, expBonus:0 },
+  { id:'all_promo_10', name:'十色の幻想炉心', desc:'全10色のバーをそれぞれ10回昇格する', rewardText:'満タン獲得指数 +0.04', speedMul:1, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0.04 }
 ];
 const evoLevels = [
-  { lv:1, label:'虹彩 Lv.1', title:'微光の観測者', aura1:'#172f4d', aura2:'#281845', aura3:'transparent', glow:1.0 },
-  { lv:2, label:'虹彩 Lv.2', title:'彩光の調律師', aura1:'#18385c', aura2:'#331b57', aura3:'#124b5944', glow:1.22 },
-  { lv:3, label:'虹彩 Lv.3', title:'光輪の導き手', aura1:'#1c456e', aura2:'#3d1f66', aura3:'#3d2b6e52', glow:1.45 },
-  { lv:4, label:'虹彩 Lv.4', title:'プリズムの覇者', aura1:'#234e7d', aura2:'#4b2273', aura3:'#245c665c', glow:1.72 },
-  { lv:5, label:'虹彩 Lv.5', title:'虹彩の超越者', aura1:'#2b5b8c', aura2:'#592682', aura3:'#386b7366', glow:2.0 },
-  { lv:6, label:'虹彩 Lv.6', title:'星雲の昇華者', aura1:'#352778', aura2:'#63216e', aura3:'#1d6b7870', glow:2.2 },
-  { lv:7, label:'虹彩 Lv.7', title:'次元プリズムの主', aura1:'#432585', aura2:'#782373', aura3:'#287d807a', glow:2.4 },
-  { lv:8, label:'虹彩 Lv.8', title:'無限虹彩の創造主', aura1:'#522694', aura2:'#8c267a', aura3:'#35948c88', glow:2.65 }
+  { lv:1, label:'虹彩 Lv.1', title:'幻想郷の旅人', aura1:'#172f4d', aura2:'#281845', aura3:'transparent', glow:1.0 },
+  { lv:2, label:'虹彩 Lv.2', title:'人里の術者', aura1:'#18385c', aura2:'#331b57', aura3:'#124b5944', glow:1.22 },
+  { lv:3, label:'虹彩 Lv.3', title:'博麗の修行者', aura1:'#1c456e', aura2:'#3d1f66', aura3:'#3d2b6e52', glow:1.45 },
+  { lv:4, label:'虹彩 Lv.4', title:'弾幕の達人', aura1:'#234e7d', aura2:'#4b2273', aura3:'#245c665c', glow:1.72 },
+  { lv:5, label:'虹彩 Lv.5', title:'境界を越える者', aura1:'#2b5b8c', aura2:'#592682', aura3:'#386b7366', glow:2.0 },
+  { lv:6, label:'虹彩 Lv.6', title:'星空の魔法使い', aura1:'#352778', aura2:'#63216e', aura3:'#1d6b7870', glow:2.2 },
+  { lv:7, label:'虹彩 Lv.7', title:'幻想の賢者', aura1:'#432585', aura2:'#782373', aura3:'#287d807a', glow:2.4 },
+  { lv:8, label:'虹彩 Lv.8', title:'幻想郷の超越者', aura1:'#522694', aura2:'#8c267a', aura3:'#35948c88', glow:2.65 }
 ];
 
 function checkMilestoneCondition(id,s){

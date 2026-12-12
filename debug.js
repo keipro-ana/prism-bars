@@ -23,7 +23,7 @@ function debugRefresh(){
 }
 function debugSetResources(fundsLog,availablePoints,shards){
   debugRequire();
-  if(!(fundsLog===zeroLog||Number.isFinite(fundsLog)&&Math.abs(fundsLog)<=1e7))throw Error('資金指数の範囲外');
+  if(!(fundsLog===zeroLog||Number.isFinite(fundsLog)&&Math.abs(fundsLog)<=1e7))throw Error('霊力指数の範囲外');
   if(!Number.isSafeInteger(availablePoints)||availablePoints<0||!Number.isSafeInteger(availablePoints+spentPoints())||!Number.isSafeInteger(shards)||shards<0)throw Error('ポイント・結晶は安全な非負整数で指定してください');
   state.fundsLog=fundsLog;state.totalPoints=availablePoints+spentPoints();state.ascensionShards=shards;debugRefresh();
 }
@@ -68,8 +68,8 @@ function debugRestoreCheckpoint(){
 function debugReadFunds(s){
   const v=String(s).trim();if(v==='0')return zeroLog;
   const m=/^(\d+(?:\.\d+)?|\.\d+)(?:e([+-]?\d+))?$/i.exec(v);
-  if(!m||!(Number(m[1])>0))throw Error('資金は 0、100、1e+100 などで入力してください');
-  const log=Math.log10(Number(m[1]))+Number(m[2]||0);if(!Number.isFinite(log)||Math.abs(log)>1e7)throw Error('資金指数の範囲外');return log;
+  if(!m||!(Number(m[1])>0))throw Error('霊力は 0、100、1e+100 などで入力してください');
+  const log=Math.log10(Number(m[1]))+Number(m[2]||0);if(!Number.isFinite(log)||Math.abs(log)>1e7)throw Error('霊力指数の範囲外');return log;
 }
 if(debugMode && typeof document.querySelector==='function'){
   const panel=document.createElement('details');panel.id='debug-panel';panel.open=true;
@@ -78,11 +78,11 @@ if(debugMode && typeof document.querySelector==='function'){
     <div class="debug-actions"><a href="?">通常モードに戻る</a><button type="button" id="debug-read">現在値を入力欄へ</button></div>
     <h3>ゲーム速度</h3><div class="debug-actions" id="debug-speeds">${[0,1,10,100,1000].map(n=>`<button type="button" data-debug-speed="${n}">${n===0?'停止':'×'+n}</button>`).join('')}</div><p id="debug-speed-status"></p>
     <h3>資源・全バーの変更</h3><div class="debug-grid">
-    <label>資金（例 1e+100）<input id="debug-funds" type="text" inputmode="text"></label><label>未使用虹ポイント<input id="debug-points" type="number" min="0" step="1"></label><label>昇華結晶<input id="debug-shards" type="number" min="0" step="1"></label><button type="button" id="debug-resources">資源を適用</button>
+    <label>霊力（例 1e+100）<input id="debug-funds" type="text" inputmode="text"></label><label>未使用虹ポイント<input id="debug-points" type="number" min="0" step="1"></label><label>昇華結晶<input id="debug-shards" type="number" min="0" step="1"></label><button type="button" id="debug-resources">資源を適用</button>
     <label>全バー昇格<input id="debug-rank" type="number" min="0" max="10000"></label><label>全バーレベル<input id="debug-level" type="number" min="0" max="60"></label><button type="button" id="debug-bars">バーを適用</button></div>
     <h3>バランス設定</h3><div class="debug-grid">${Object.entries({rankCostExponent:'昇格費用指数',promotionPeriodMultiplier:'昇格周期倍率',baseRankMultiplier:'昇格加算倍率',levelSpeedFactor:'レベル周期倍率',levelCostGrowth:'レベル費用倍率',rebirthRewardMultiplier:'転生報酬倍率'}).map(([k,label])=>`<label>${label}<input id="debug-param-${k}" type="number" step="any" min="${debugLimits[k][0]}" max="${debugLimits[k][1]}"></label>`).join('')}</div><div class="debug-actions"><button type="button" id="debug-apply">設定を適用</button><button type="button" id="debug-default">標準設定に戻す</button></div>
     <h3>テスト開始地点</h3><div class="debug-actions">${Object.entries({fresh:'初期状態',rebirth:'初回転生直後（2pt）',autoBar:'自動強化解放直前',autoPromote:'自動昇格解放直前',allAuto:'全自動化解放直後',ascend:'初回昇華直後'}).map(([k,v])=>`<button type="button" data-debug-preset="${k}">${v}</button>`).join('')}</div>
-    <h3>試練の達成Lv（テスト専用）</h3><div class="debug-grid"><label>試練<select id="debug-trial-id">${prismTrials.map(t=>`<option value="${t.id}">${t.name}</option>`).join('')}</select></label><label>達成Lv<input id="debug-trial-lv" type="number" min="0" max="100" step="1" value="0"></label><button type="button" id="debug-trial-apply">達成Lvを適用</button></div><h3>メダル所持数</h3><div class="debug-grid"><label>対象<select id="debug-medal-id"><option value="all">全種類</option>${medals.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select></label><label>枚数<input id="debug-medal-count" type="number" min="0" max="1000000" step="1" value="1"></label><button id="debug-medal-apply" type="button">所持数を適用</button></div><h3>実績記録（現在の本編記録を下回る値は補正）</h3><div class="debug-grid"><label>実績<select id="debug-ach-id">${achievementDefs.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label><label>記録値（資金は指数、時間は秒）<input id="debug-ach-value" type="number" min="0" max="9007199254740991" step="any" value="0"></label><button type="button" id="debug-ach-apply">記録値を適用</button></div><h3>チェックポイント（1枠）</h3><div class="debug-actions"><button type="button" id="debug-save">保存</button><button type="button" id="debug-restore">復元</button></div><p id="debug-checkpoint-status"></p><p id="debug-message" role="status"></p></div>`;
+    <h3>試練の達成Lv（テスト専用）</h3><div class="debug-grid"><label>試練<select id="debug-trial-id">${prismTrials.map(t=>`<option value="${t.id}">${t.name}</option>`).join('')}</select></label><label>達成Lv<input id="debug-trial-lv" type="number" min="0" max="100" step="1" value="0"></label><button type="button" id="debug-trial-apply">達成Lvを適用</button></div><h3>メダル所持数</h3><div class="debug-grid"><label>対象<select id="debug-medal-id"><option value="all">全種類</option>${medals.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select></label><label>枚数<input id="debug-medal-count" type="number" min="0" max="1000000" step="1" value="1"></label><button id="debug-medal-apply" type="button">所持数を適用</button></div><h3>実績記録（現在の本編記録を下回る値は補正）</h3><div class="debug-grid"><label>実績<select id="debug-ach-id">${achievementDefs.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label><label>記録値（霊力は指数、時間は秒）<input id="debug-ach-value" type="number" min="0" max="9007199254740991" step="any" value="0"></label><button type="button" id="debug-ach-apply">記録値を適用</button></div><h3>チェックポイント（1枠）</h3><div class="debug-actions"><button type="button" id="debug-save">保存</button><button type="button" id="debug-restore">復元</button></div><p id="debug-checkpoint-status"></p><p id="debug-message" role="status"></p></div>`;
   document.getElementById('game').prepend(panel);
   const d=id=>document.getElementById('debug-'+id);
   function refreshInputs(){
