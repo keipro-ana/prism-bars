@@ -120,9 +120,10 @@ const trialRankOrder={'未挑戦':0,C:1,B:2,A:3,S:4};
 let trialSnapshot=null, activeTrial=null;
 function trialTarget(tr,lv){const n=lv-1;return tr.base+tr.linear*n+tr.quadratic*n*n;}
 function trialLevel(tr,peak){let lo=0,hi=maxTrialLevel;while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(peak>=trialTarget(tr,mid))lo=mid;else hi=mid-1;}return lo;}
-function defaultTrialProgress(){return {spark:0,bestRanks:{},bestLevels:Object.fromEntries(prismTrials.map(t=>[t.id,0])),bestPeaks:{}};}
+function defaultTrialProgress(){return {seen:false,spark:0,bestRanks:{},bestLevels:Object.fromEntries(prismTrials.map(t=>[t.id,0])),bestPeaks:{}};}
 function cloneTrialProgress(tp){
  const out=defaultTrialProgress();if(!tp||typeof tp!=='object')return out;
+ out.seen=tp.seen===true;
  out.spark=Number.isSafeInteger(tp.spark)&&tp.spark>=0?tp.spark:0;
  for(const tr of prismTrials){const id=tr.id,lv=tp.bestLevels?.[id],peak=tp.bestPeaks?.[id],rank=tp.bestRanks?.[id];
  if(Number.isInteger(lv))out.bestLevels[id]=Math.max(0,Math.min(maxTrialLevel,lv));
@@ -246,9 +247,9 @@ function ascensionShardBreakdown(s=state){
     ['試練',Math.floor(trialTotal/50),'合計Lv. '+trialTotal+' / 600（50ごと、最大12）'],
     ['昇格禁止の試練',Math.floor(levels.no_promotion/25),'Lv. '+levels.no_promotion+' / 25ごと（最大4）'],
     ['実績',Math.floor(records/50),'達成 '+records+' 段階 / 50ごと'],
-    ['メダル種類',Math.floor(types/5),types+' / 27種類（5種類ごと）'],
+    ['メダル種類',Math.floor(types/5),types+' / '+medals.length+'種類（5種類ごと）'],
     ['特定メダル',special,'永琳10枚・輝夜7枚・隠岐奈10枚で各+1（各最大+1）'],
-    ['コレクション',Math.floor(collectionTotal/10),collectionTotal+' / 48段階（10段階ごと）'],
+    ['コレクション',Math.floor(collectionTotal/10),collectionTotal+' / '+(medalCollections.length*collectionThresholds.length)+'段階（10段階ごと）'],
     ['永遠亭',collectionShardBonus(s),'3段階ごと（最大2）'],
     ['虹彩研究',research,'各ルート最終研究で+1（最大3）']
   ];
@@ -367,9 +368,9 @@ const achievementDefs=[
  ['rank','限界突破','バーの最高昇格回数',[1,2,5,10,25,50,100,250,500,1000,2500,5000,10000]],
  ['levels','強化の達人','累計バー強化回数',achievementSeries(100,1e12)],
  ['medals','幻想郷の収集家','累計メダル獲得数',achievementSeries(10,1e9)],
- ['types','幻想郷の住人','メダル獲得種類数',[1,3,5,10,15,20,25,27]],
+ ['types','幻想郷の住人','メダル獲得種類数',[1,3,5,10,15,20,25,27,30,35,36]],
  ['ur','虹色の宝物','URメダル獲得数',achievementSeries(1,1e8)],
- ['collections','コレクター','コレクション達成段階数',[1,3,5,10,15,20,25,30,35,40,45,48]],
+ ['collections','コレクター','コレクション達成段階数',[1,3,5,10,15,20,25,30,35,40,45,48,50,55,60,65,66]],
  ['trials','試練の征服者','試練合計達成Lv',[1,5,10,25,50,100,150,200,300,400,500,600]],
  ['seconds','時間の旅人','累計進行時間（オフライン含む）',[600,1800,3600,10800,36000,90000,180000,360000,900000,1800000,3600000]],
  ['efficiency','効率化の極致','過去最高転生効率（pt/s）',[.1,.25,.5,1,2.5,5,10,25,50,100,250,500,1000,2500,5000,10000,1e5,1e6,1e9,1e12]]
@@ -444,7 +445,7 @@ const researchDefs=[
  ['e5','試練の極意',8,'試練結果画面から同じ試練に再挑戦できる（自動再挑戦は将来対応）。昇華結晶+1']
 ];
 const researchRewards=[['funds',100,1],['funds',200,1],['funds',300,1],['trials',10,1],['trials',25,1],['achievements',50,1],['achievements',100,1]];
-function researchTotal(s){if(!(s.ascensionCount>0))return 0;const a=s.achievements||{};return safeCurrency(3+Math.max(0,s.ascensionCount-1)+researchRewards.reduce((sum,[k,t,p])=>sum+((k==='achievements'?achievementCount(a):a[k]||0)>=t?p:0),0));}
+function researchTotal(s){if(!(s.ascensionCount>0))return 0;const a=s.achievements||{};return safeCurrency(3+Math.max(0,s.ascensionCount-1)+trainingMedalBonuses(s).research+researchRewards.reduce((sum,[k,t,p])=>sum+((k==='achievements'?achievementCount(a):a[k]||0)>=t?p:0),0));}
 function researchPrereq(id){const n=Number(id[1]);return n>1?id[0]+(n-1):null;}
 function cleanResearch(s,raw=s.research){const owned=[];let remaining=researchTotal(s);for(const [id,,cost] of researchDefs){if(Array.isArray(raw?.owned)&&raw.owned.includes(id)&&(!researchPrereq(id)||owned.includes(researchPrereq(id)))&&remaining>=cost){owned.push(id);remaining-=cost;}}return {owned,lastTrial:prismTrials.some(t=>t.id===raw?.lastTrial)?raw.lastTrial:'',seen:typeof raw?.seen==='string'?raw.seen:'',adaptive:raw?.adaptive===true,autoDraw:raw?.autoDraw===true,rarity:['N','R','SR','UR'].includes(raw?.rarity)?raw.rarity:'all',presets:Array.from({length:2},(_,i)=>{const p=raw?.presets?.[i];return p&&typeof p==='object'?researchPreset(p):null;})};}
 function researchPreset(c){return {...normalizeRebirthConfig(c),rebirthTargetPoints:Math.max(1,Math.min(maxCurrency,Number(c.rebirthTargetPoints)||1)),autoRebirthDelayMs:Math.max(0,Math.min(3600000,Number(c.autoRebirthDelayMs)||0))};}
@@ -457,7 +458,7 @@ function researchStartBars(){if(!researchHas('g1'))return;const count=researchHa
 function researchChargeRate(){return researchHas('e4')?1.1:researchHas('e1')?1.05:1;}
 function researchAdaptiveTarget(raw){const h=state.rebirthStats?.history?.slice(-3)||[];return h.length?Math.max(1,Math.ceil(h.reduce((n,x)=>n+x.points/h.length,0))):Math.max(1,Number(raw.rebirthTargetPoints)||1);}
 let lastResearchSig='';
-function renderResearch(){const el=$('research-tree');if(!el)return;const s=activeTrial?trialSnapshot.state:state;const r=s.research||cleanResearch(s);const total=researchTotal(s),avail=researchAvailable(s),choices=researchChoices(s);$('research-points').textContent=avail+' / '+total+' pt';const sig=JSON.stringify([s.ascensionCount>0,total,avail,r.owned,r.adaptive,r.autoDraw,r.rarity,r.presets,choices,!!activeTrial,r.lastTrial]);if(sig===lastResearchSig)return;lastResearchSig=sig;if(!s.ascensionCount){el.innerHTML='<p>初回虹彩昇華で解放されます。</p>';return;}const disabled=activeTrial?' disabled':'';el.innerHTML='<p class="label">初回昇華3pt、以後1回ごとに1pt。資金e+100/200/300、試練合計Lv.10/25、実績50/100段階で各1pt（各初回のみ）。試練中は研究効果無効。</p><div class="research-routes">'+['g','a','e'].map((route,i)=>'<div class="research-route route-'+route+'"><h3>'+['成長','自動化','探索'][i]+'</h3>'+researchDefs.filter(d=>d[0][0]===route).map(([id,n,c,d])=>'<button type="button" data-research-buy="'+id+'" class="research-node '+(r.owned.includes(id)?'researched':'')+'"'+(choices.includes(id)?'':' disabled')+'><b>'+n+'</b><small>'+d+'</small><span>'+(r.owned.includes(id)?'研究済み':c+' pt')+'</span></button>').join('')+'</div>').join('')+'</div><div class="research-options">'+(r.owned.includes('a3')?'<label><input id="research-adaptive" type="checkbox" '+(r.adaptive?'checked':'')+disabled+'> ポイント指定時に適応目標を使用</label>':'')+(r.owned.includes('a4')?[0,1].map(i=>'<div>設定枠 '+(i+1)+' <button data-research-preset="save'+i+'"'+disabled+'>保存</button> <button data-research-preset="load'+i+'"'+(r.presets[i]&&!activeTrial?'':' disabled')+'>復元</button></div>').join(''):'')+(r.owned.includes('a5')?'<label><input id="research-autodraw" type="checkbox" '+(r.autoDraw?'checked':'')+disabled+'> 自動抽選</label>':'')+(r.owned.includes('e3')?'<label>優先レアリティ <select id="research-rarity"'+disabled+'>'+['all','N','R','SR','UR'].map(x=>'<option value="'+x+'"'+(r.rarity===x?' selected':'')+'>'+(x==='all'?'指定なし':x)+'</option>').join('')+'</select></label>':'')+(r.owned.includes('e5')&&r.lastTrial?'<button id="research-retry"'+disabled+'>前回の試練に再挑戦</button>':'')+'<button id="research-reset"'+disabled+'>研究を振り直す（無料）</button><p class="label">虹彩覚醒：今後追加予定</p></div>';}
+function renderResearch(){const el=$('research-tree');if(!el)return;const s=activeTrial?trialSnapshot.state:state;const r=s.research||cleanResearch(s);const total=researchTotal(s),avail=researchAvailable(s),choices=researchChoices(s);$('research-points').textContent=avail+' / '+total+' pt（メダル +'+trainingMedalBonuses(s).research+'）';const sig=JSON.stringify([s.ascensionCount>0,total,avail,r.owned,r.adaptive,r.autoDraw,r.rarity,r.presets,choices,!!activeTrial,r.lastTrial]);if(sig===lastResearchSig)return;lastResearchSig=sig;if(!s.ascensionCount){el.innerHTML='<p>初回虹彩昇華で解放されます。</p>';return;}const disabled=activeTrial?' disabled':'';el.innerHTML='<p class="label">初回昇華3pt、以後1回ごとに1pt。資金e+100/200/300、試練合計Lv.10/25、実績50/100段階で各1pt（各初回のみ）。試練中は研究効果無効。</p><div class="research-routes">'+['g','a','e'].map((route,i)=>'<div class="research-route route-'+route+'"><h3>'+['成長','自動化','探索'][i]+'</h3>'+researchDefs.filter(d=>d[0][0]===route).map(([id,n,c,d])=>'<button type="button" data-research-buy="'+id+'" class="research-node '+(r.owned.includes(id)?'researched':'')+'"'+(choices.includes(id)?'':' disabled')+'><b>'+n+'</b><small>'+d+'</small><span>'+(r.owned.includes(id)?'研究済み':c+' pt')+'</span></button>').join('')+'</div>').join('')+'</div><div class="research-options">'+(r.owned.includes('a3')?'<label><input id="research-adaptive" type="checkbox" '+(r.adaptive?'checked':'')+disabled+'> ポイント指定時に適応目標を使用</label>':'')+(r.owned.includes('a4')?[0,1].map(i=>'<div>設定枠 '+(i+1)+' <button data-research-preset="save'+i+'"'+disabled+'>保存</button> <button data-research-preset="load'+i+'"'+(r.presets[i]&&!activeTrial?'':' disabled')+'>復元</button></div>').join(''):'')+(r.owned.includes('a5')?'<label><input id="research-autodraw" type="checkbox" '+(r.autoDraw?'checked':'')+disabled+'> 自動抽選</label>':'')+(r.owned.includes('e3')?'<label>優先レアリティ <select id="research-rarity"'+disabled+'>'+['all','N','R','SR','UR'].map(x=>'<option value="'+x+'"'+(r.rarity===x?' selected':'')+'>'+(x==='all'?'指定なし':x)+'</option>').join('')+'</select></label>':'')+(r.owned.includes('e5')&&r.lastTrial?'<button id="research-retry"'+disabled+'>前回の試練に再挑戦</button>':'')+'<button id="research-reset"'+disabled+'>研究を振り直す（無料）</button><p class="label">虹彩覚醒：今後追加予定</p></div>';}
 function bindResearch(){const el=$('research-tree');if(!el)return;el.addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn||activeTrial)return;const id=btn.dataset.researchBuy,p=btn.dataset.researchPreset;if(id){if(!buyResearch(id))return;}else if(p&&researchHas('a4')){const i=Number(p.at(-1));if(p.startsWith('save'))state.research.presets[i]=researchPreset(state.autoSettings);else if(state.research.presets[i])Object.assign(state.autoSettings,state.research.presets[i]);else return;}else if(btn.id==='research-reset'){openModal({title:'研究の振り直し',body:'すべての研究を解除して研究ポイントを返還します。現在のバーはそのままです。',okText:'振り直す',onConfirm:()=>{resetResearch();save();render();}});return;}else if(btn.id==='research-retry'&&researchHas('e5')&&state.research.lastTrial){startPrismTrial(state.research.lastTrial);}else return;save();render();});el.addEventListener('change',e=>{if(activeTrial)return;const t=e.target;if(t.id==='research-adaptive'&&researchHas('a3'))state.research.adaptive=t.checked;else if(t.id==='research-autodraw'&&researchHas('a5'))state.research.autoDraw=t.checked;else if(t.id==='research-rarity'&&researchHas('e3'))state.research.rarity=['N','R','SR','UR'].includes(t.value)?t.value:'all';else return;save();render();});}
 
 // Progress local to the current ascension; no trial farming.
@@ -465,12 +466,13 @@ const skillDefs=[['start','初動強化',5,'全バー初期Lv +1'],['exp','成�
 const masteryCap=50;
 const masteryThreshold=lv=>Math.ceil(100*(1.35**lv-1)/.35);
 const skillCost=lv=>lv*(lv+1)/2;
-function cleanMastery(raw,history=[]){const runs=Number.isSafeInteger(raw?.runs)&&raw.runs>=0?raw.runs:0;const legacy=!Number.isSafeInteger(raw?.bestPP)||raw.bestPP<0;const bestPP=legacy?(runs?Math.max(0,...history.slice(-runs).map(x=>x.points)):0):raw.bestPP;const r={runs,bestPP,xp:Array.from({length:10},(_,i)=>Math.min(masteryThreshold(50),Math.max(0,Number.isFinite(raw?.xp?.[i])?raw.xp[i]:0))),skills:{},seen:typeof raw?.seen==='string'?raw.seen:''};let left=bestPP;for(const [id,,cap] of skillDefs){let n=legacy?0:Math.min(cap,Math.max(0,Math.floor(Number(raw?.skills?.[id])||0)));while(skillCost(n)>left)n--;r.skills[id]=n;left-=skillCost(n);}return r;}
-function skillReward(reward,s=state){return Math.max(0,reward-(s.mastery?.bestPP||0));}
+function cleanMastery(raw,history=[],s=null){const runs=Number.isSafeInteger(raw?.runs)&&raw.runs>=0?raw.runs:0;const legacy=!Number.isSafeInteger(raw?.bestPP)||raw.bestPP<0;const bestPP=legacy?(runs?Math.max(0,...history.slice(-runs).map(x=>x.points)):0):raw.bestPP;const r={runs,bestPP,xp:Array.from({length:10},(_,i)=>Math.min(masteryThreshold(50),Math.max(0,Number.isFinite(raw?.xp?.[i])?raw.xp[i]:0))),skills:{},seen:typeof raw?.seen==='string'?raw.seen:''};let left=skillBudget(bestPP,s);for(const [id,,cap] of skillDefs){let n=legacy?0:Math.min(cap,Math.max(0,Math.floor(Number(raw?.skills?.[id])||0)));while(skillCost(n)>left)n--;r.skills[id]=n;left-=skillCost(n);}return r;}
+function skillBudget(pp,s){return safeCurrency(pp*(s?trainingMedalBonuses(s).spPercent:100)/100);}
+function skillReward(reward,s=state){const best=s.mastery?.bestPP||0;return Math.max(0,skillBudget(Math.max(best,reward),s)-skillBudget(best,s));}
 function masteryLv(i,s=state){if(activeTrial||!s.mastery?.runs)return 0;let lo=0,hi=50;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(s.mastery.xp[i]>=masteryThreshold(m))lo=m;else hi=m-1;}return lo;}
 function skillLv(id,s=state){return !activeTrial&&s.mastery?.runs>=1?s.mastery.skills[id]||0:0;}
-function skillPoints(s=state){return Math.max(0,(s.mastery?.bestPP||0)-Object.values(s.mastery?.skills||{}).reduce((a,b)=>a+skillCost(b),0));}
-function masteryAdd(i,n){if(activeTrial||!state.mastery?.runs||!(n>0))return;const lv=masteryLv(i);state.mastery.xp[i]=Math.min(masteryThreshold(50),state.mastery.xp[i]+n*(1+.1*skillLv('exp'))*(lv>=30?2:1));}
+function skillPoints(s=state){return Math.max(0,skillBudget(s.mastery?.bestPP||0,s)-Object.values(s.mastery?.skills||{}).reduce((a,b)=>a+skillCost(b),0));}
+function masteryAdd(i,n){if(activeTrial||!state.mastery?.runs||!(n>0))return;const lv=masteryLv(i);state.mastery.xp[i]=Math.min(masteryThreshold(50),state.mastery.xp[i]+n*trainingMedalBonuses(state).xpMul*(1+.1*skillLv('exp'))*(lv>=30?2:1));}
 function masterySpeed(i){const l=masteryLv(i);return .98**l*(l>=25?.8:1);}
 function masteryCost(i){const l=masteryLv(i);return .98**l*(l>=10?.8:1)*(l>=20?.8:1)*(1-.02*skillLv('cost'));}
 function masteryFunds(){return defs.reduce((n,_,i)=>n+masteryLv(i),0)*Math.log10(1.05)+skillLv('funds')*Math.log10(1.1);}
@@ -479,7 +481,7 @@ function buySkill(id){const d=skillDefs.find(x=>x[0]===id);if(!d||activeTrial||s
 let rebSubtab='main';
 function setRebSubtab(t){rebSubtab=['main','mastery','skills'].includes(t)?t:'main';for(const n of ['main','mastery','skills']){$('reb-pane-'+n).hidden=n!==rebSubtab;$('reb-tab-'+n).setAttribute('aria-pressed',String(n===rebSubtab));}renderMobileNavBadges();}
 let masteryRenderSig='',skillRenderSig='';
-function renderMastery(){const m=state.mastery||cleanMastery();const sig=JSON.stringify([m.runs,m.xp.map(Math.floor),m.skills,!!activeTrial]);if(sig!==masteryRenderSig){masteryRenderSig=sig;const total=defs.reduce((n,_,i)=>n+masteryLv(i),0);$('mastery-list').innerHTML=activeTrial?'試練中は無効':!m.runs?'初回転生で解放': '<p>総合熟練度 Lv.'+total+' · 資金 ×'+moneyLog(total*Math.log10(1.05))+'</p>'+defs.map((d,i)=>{const l=masteryLv(i),a=masteryThreshold(l),b=masteryThreshold(l+1),v=m.xp[i],pct=l===50?100:Math.min(100,100*(v-a)/(b-a));return '<div class="achievement-item"><div class="between"><b style="color:'+d[1]+'">'+d[0]+'</b><strong>Lv.'+l+' / 50</strong></div><div class="eff-track"><div style="width:'+pct+'%;background:'+d[1]+'"></div></div><small>EXP '+(l===50?'MAX':Math.floor(v-a)+' / '+(b-a))+' · 周期 ×'+masterySpeed(i).toFixed(3)+' · 費用 ×'+masteryCost(i).toFixed(3)+' · 加算 +'+2*l+'%</small></div>';}).join('');}const skillSig=JSON.stringify([m.runs,m.bestPP,m.skills,!!activeTrial]);if(skillSig===skillRenderSig)return;skillRenderSig=skillSig;$('skill-list').innerHTML=activeTrial?'試練中は無効':!m.runs?'初回転生で解放':'<p>残り '+skillPoints()+' SP · 最高獲得PP '+m.bestPP+'（今回の昇華周期）</p><p class="label">最高PPの更新差分だけSPを獲得</p>'+skillDefs.map(([id,n,cap,d])=>'<div class="achievement-item"><div class="between"><b>'+n+'</b><strong>Lv.'+skillLv(id)+' / '+cap+'</strong></div><small>'+d+' / Lv</small><button data-skill="'+id+'" '+(skillPoints()<skillLv(id)+1||skillLv(id)>=cap?'disabled':'')+'>強化（'+(skillLv(id)+1)+' SP）</button></div>').join('');}
+function renderMastery(){const m=state.mastery||cleanMastery();const sig=JSON.stringify([m.runs,m.xp.map(Math.floor),m.skills,trainingMedalBonuses(state),!!activeTrial]);if(sig!==masteryRenderSig){masteryRenderSig=sig;const total=defs.reduce((n,_,i)=>n+masteryLv(i),0);$('mastery-list').innerHTML=activeTrial?'試練中は無効':!m.runs?'初回転生で解放': '<p>総合熟練度 Lv.'+total+' · 資金 ×'+moneyLog(total*Math.log10(1.05))+' · メダルEXP ×'+trainingMedalBonuses(state).xpMul.toFixed(2)+' · 転生EXP +'+trainingMedalBonuses(state).rebirthXp+'</p>'+defs.map((d,i)=>{const l=masteryLv(i),a=masteryThreshold(l),b=masteryThreshold(l+1),v=m.xp[i],pct=l===50?100:Math.min(100,100*(v-a)/(b-a));return '<div class="achievement-item"><div class="between"><b style="color:'+d[1]+'">'+d[0]+'</b><strong>Lv.'+l+' / 50</strong></div><div class="eff-track"><div style="width:'+pct+'%;background:'+d[1]+'"></div></div><small>EXP '+(l===50?'MAX':Math.floor(v-a)+' / '+(b-a))+' · 周期 ×'+masterySpeed(i).toFixed(3)+' · 費用 ×'+masteryCost(i).toFixed(3)+' · 加算 +'+2*l+'%</small></div>';}).join('');}const skillSig=JSON.stringify([m.runs,m.bestPP,m.skills,trainingMedalBonuses(state).spPercent,!!activeTrial]);if(skillSig===skillRenderSig)return;skillRenderSig=skillSig;$('skill-list').innerHTML=activeTrial?'試練中は無効':!m.runs?'初回転生で解放':'<p>残り '+skillPoints()+' SP · 最高獲得PP '+m.bestPP+'（今回の昇華周期）</p><p class="label">最高PP更新差分にメダル補正（×'+(trainingMedalBonuses(state).spPercent/100).toFixed(2)+'）を適用。過去記録にも反映。</p>'+skillDefs.map(([id,n,cap,d])=>'<div class="achievement-item"><div class="between"><b>'+n+'</b><strong>Lv.'+skillLv(id)+' / '+cap+'</strong></div><small>'+d+' / Lv</small><button data-skill="'+id+'" '+(skillPoints()<skillLv(id)+1||skillLv(id)>=cap?'disabled':'')+'>強化（'+(skillLv(id)+1)+' SP）</button></div>').join('');}
 function fresh(){
   return {
     mastery:cleanMastery(),research:{owned:[],lastTrial:'',seen:'',adaptive:false,autoDraw:false,rarity:'all',presets:[null,null]},achievements:Object.fromEntries(achievementDefs.map(d=>[d[0],0])),rebirthStats:cleanRebirthStats(),cycleVersion:5,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
@@ -655,7 +657,7 @@ function parseSaveData(rawInput){
       data.trialProgress=cloneTrialProgress(data.trialProgress);
       data.achievements=normalizeAchievements(data);
       data.research=cleanResearch(data);
-      data.mastery=cleanMastery(data.mastery??{runs:data.ascensionCount===0?data.rebirthCount:0},data.rebirthStats.history);
+      data.mastery=cleanMastery(data.mastery??{runs:data.ascensionCount===0?data.rebirthCount:0},data.rebirthStats.history,data);
       data.cycleVersion=5;
       return data;
     }
@@ -680,8 +682,8 @@ const panelButtons=Array.from(document.querySelectorAll("[data-panel]"));
 let ascSubtab='main';
 const ascMobileLayout=window.matchMedia('(max-width:600px) and (orientation:portrait)');
 function setAscSubtab(tab){
-  ascSubtab=tab==='research'?'research':'main';
-  for(const name of ['main','research']){
+  ascSubtab=['main','research','trial'].includes(tab)?tab:'main';
+  for(const name of ['main','research','trial']){
     $('asc-pane-'+name).hidden=name!==ascSubtab;
     $('asc-tab-'+name).setAttribute('aria-pressed',String(name===ascSubtab));
   }
@@ -691,6 +693,7 @@ for(const n of ['main','mastery','skills'])$('reb-tab-'+n).onclick=()=>setRebSub
 $('skill-list').onclick=e=>{const b=e.target.closest('[data-skill]');if(b){sync();if(buySkill(b.dataset.skill)){save();render();}}};
 $('asc-tab-main').onclick=()=>setAscSubtab('main');
 $('asc-tab-research').onclick=()=>setAscSubtab('research');
+$('asc-tab-trial').onclick=()=>setAscSubtab('trial');
 panelButtons.forEach(button=>{
   button.onclick=()=>{
     $('game').dataset.mobilePanel=button.dataset.panel;
@@ -762,7 +765,7 @@ function rebirth(){
   const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,autoAscSpendUnlocked,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
   const stats=recordRebirthStats(state,reward);
   const nextRebirthCount=(rebirthCount||0)+1;
-  const mastery=cleanMastery(state.mastery);mastery.runs++;mastery.bestPP=Math.max(mastery.bestPP,reward);
+  const mastery=cleanMastery(state.mastery,[],state);mastery.runs++;mastery.bestPP=Math.max(mastery.bestPP,reward);
   state={
     ...fresh(),
     achievements:achievementRecord,
@@ -790,7 +793,7 @@ function rebirth(){
   };
   state.bars[0].due=period(0);
   researchStartBars();
-  for(let i=0;i<10;i++)masteryAdd(i,50);masteryStart();
+  for(let i=0;i<10;i++)masteryAdd(i,50+trainingMedalBonuses(state).rebirthXp);masteryStart();
   evaluateMilestones(true);
   updateAchievements(true,oldAchievementCount);
   return reward;
@@ -1537,6 +1540,8 @@ function renderTrialSection(unlocked, shards){
  $('trial-active-timer').textContent='残り '+activeTrial.remaining.toFixed(1)+'秒';
  $('trial-active-goal').textContent='今回 Lv.'+lv+' / 最高 Lv.'+best+' / 新規 +'+Math.max(0,lv-best)+' Lv ｜ 最高資金 '+moneyLog(activeTrial.peak)+(lv<100?' ｜ 次 e+'+trialTarget(tr,lv+1).toFixed(tr.seal?4:2):' ｜ MAX達成');
  }}
+ const total=Object.values(tp.bestLevels).reduce((a,b)=>a+b,0), b=trialBonuses({trialProgress:tp}), summary=$('trial-summary');
+ if(summary){const text=unlocked?'昇華結晶 +'+(Math.floor(total/50)+b.shardBonus)+'（合計Lv報酬 +'+Math.floor(total/50)+'・昇格禁止 +'+b.shardBonus+'）｜ '+(total>=600?'合計Lv報酬 MAX':'次の合計Lv報酬まで '+(50-total%50)+' Lv')+'\n周期 ×'+b.speedMul.toFixed(3)+' ／ 獲得指数 +'+b.expBonus.toFixed(3)+' ／ 昇格費用指数 −'+b.costReduction.toFixed(1)+' ／ 満タン加算 ×'+moneyLog(b.incLog)+' ／ 転生報酬 ×'+b.pointMul.toFixed(3)+(activeTrial?'\n挑戦中：'+getActiveTrialDef().name:''):'';if(summary.textContent!==text)summary.textContent=text;summary.hidden=!unlocked;}
  if(!listEl)return;const sig=JSON.stringify([unlocked,Boolean(activeTrial),tp]);if(sig===lastTrialSig)return;lastTrialSig=sig;
  if(!unlocked){listEl.innerHTML='<div class="trial-item">虹彩昇華を1回以上実行すると解放されます。</div>';return;}
  listEl.innerHTML=prismTrials.map(tr=>{const best=tp.bestLevels[tr.id];return '<div class="trial-item"><div class="trial-top"><span class="trial-name">'+tr.name+'（'+tr.duration+'秒）</span><span class="trial-rank-badge">Lv.'+best+' / 100</span></div><div class="trial-desc">'+tr.desc+'<br>次の目標：'+(best===100?'MAX':'e+'+trialTarget(tr,best+1).toFixed(tr.seal?4:2))+' ｜ 最高資金：'+moneyLog(tp.bestPeaks[tr.id]??zeroLog)+'</div><div class="trial-foot"><span>報酬：'+tr.rewardText+'</span><button type="button" class="trial-start-btn" data-trial-id="'+tr.id+'"'+(activeTrial?' disabled':'')+'>'+(activeTrial?'試練進行中':'無料で挑戦')+'</button></div></div>';}).join('');
@@ -1706,6 +1711,9 @@ function renderMobileNavBadges(){
   const newResearch=!activeTrial&&researchSig!==''&&state.research?.seen!==researchSig;
   $('asc-tab-research').classList.toggle('has-auto-new',newResearch);
   const m=state.mastery;const seen=new Set((m?.seen||'').split(','));if(!activeTrial&&m?.runs&&['mastery','skills'].includes(rebSubtab)&&(!ascMobileLayout.matches||$('game').dataset.mobilePanel==='points')&&!seen.has(rebSubtab)){seen.add(rebSubtab);m.seen=[...seen].filter(Boolean).join(',');save();}const newMasteryTab=!activeTrial&&!!m?.runs&&!seen.has('mastery'),newSkillTab=!activeTrial&&!!m?.runs&&!seen.has('skills');const newMastery=newMasteryTab||newSkillTab;$('reb-tab-mastery').classList.toggle('has-auto-new',newMasteryTab);$('reb-tab-skills').classList.toggle('has-auto-new',newSkillTab);
+  if(!activeTrial&&state.ascensionCount>0&&ascSubtab==='trial'&&(!ascMobileLayout.matches||$('game').dataset.mobilePanel==='ascend')&&!state.trialProgress?.seen){state.trialProgress=cloneTrialProgress(state.trialProgress);state.trialProgress.seen=true;save();}
+  const newTrial=!activeTrial&&state.ascensionCount>0&&!state.trialProgress?.seen;
+  $('asc-tab-trial').classList.toggle('has-auto-new',newTrial);
   const newAuto=autoNoticePending(state,'seen').length>0;
   const readyMap = {
     ascend: canAscend(state),
@@ -1716,7 +1724,7 @@ function renderMobileNavBadges(){
   panelButtons.forEach(btn => {
     const isReady = Boolean(readyMap[btn.dataset.panel]);
     btn.classList.toggle('is-ready', isReady);
-    btn.classList.toggle('has-auto-new',(btn.dataset.panel==='auto'&&newAuto)||(btn.dataset.panel==='ascend'&&newResearch)||(btn.dataset.panel==='points'&&newMastery));
+    btn.classList.toggle('has-auto-new',(btn.dataset.panel==='auto'&&newAuto)||(btn.dataset.panel==='ascend'&&(newResearch||newTrial))||(btn.dataset.panel==='points'&&newMastery));
   });
 }
 

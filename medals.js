@@ -32,7 +32,16 @@ const medals = [
   {"id": "kanako", "name": "八坂神奈子", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき獲得資金 ×1.06", "speedMul": 1, "incMul": 1, "fundsMul": 1.06, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
   {"id": "suwako", "name": "洩矢諏訪子", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき周期 ×0.985", "speedMul": 0.985, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放"},
   {"id": "reimu", "name": "博麗霊夢", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき強化費用 ×0.99", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 0.99, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
-  {"id": "marisa", "name": "霧雨魔理沙", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき満タン加算 ×1.035", "speedMul": 1, "incMul": 1.035, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0}
+  {"id": "marisa", "name": "霧雨魔理沙", "title": "", "rarity": "SR", "weight": 18, "effText": "1枚につき満タン加算 ×1.035", "speedMul": 1, "incMul": 1.035, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "keine", "name": "上白沢慧音", "title": "", "rarity": "R", "weight": 45, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放", "effText": "熟練度EXP +5% / 枚（最大+100%）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "mokou", "name": "藤原妹紅", "title": "", "rarity": "SR", "weight": 18, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放", "effText": "転生時の全色EXP +25 / 枚（最大+500）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "byakuren", "name": "聖白蓮", "title": "", "rarity": "UR", "weight": 6, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放", "effText": "熟練度EXP +15% / 枚（最大+300%）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "nitori", "name": "河城にとり", "title": "", "rarity": "R", "weight": 45, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放", "effText": "SP +2% / 枚（最大+50%）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "mamizou", "name": "二ッ岩マミゾウ", "title": "", "rarity": "SR", "weight": 18, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放", "effText": "SP +5% / 枚（最大+100%）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "miko", "name": "豊聡耳神子", "title": "", "rarity": "UR", "weight": 6, "unlockReq": "rebirth", "lockLabel": "転生後に排出解放", "effText": "SP +10% / 枚（最大+200%）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "kosuzu", "name": "本居小鈴", "title": "", "rarity": "R", "weight": 45, "unlockReq": "ascension", "lockLabel": "昇華後に排出解放", "effText": "5枚ごとに研究pt +1（最大+5）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "akyuu", "name": "稗田阿求", "title": "", "rarity": "SR", "weight": 18, "unlockReq": "ascension", "lockLabel": "昇華後に排出解放", "effText": "3枚ごとに研究pt +1（最大+10）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
+{"id": "sumireko", "name": "宇佐見菫子", "title": "", "rarity": "UR", "weight": 6, "unlockReq": "ascension", "lockLabel": "昇華後に排出解放", "effText": "1枚ごとに研究pt +1（最大+10）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0}
 ];
 const rarityRank = { UR:4, SR:3, R:2, N:1 };
 const chargeIntervalSec = 300; // 5分
@@ -59,9 +68,16 @@ const medalCollections=[
  ['永遠亭',['eirin','kaguya','reisen'],'shard',1,'昇華結晶 +1 / 3段階（最大+2）'],
  ['地霊殿',['satori','koishi','rin','utsuho'],'inc',1.10,'満タン加算 ×1.10'],
  ['守矢神社',['sanae','kanako','suwako'],'funds',1.10,'獲得資金 ×1.10'],
- ['幻想郷の主人公',['reimu','marisa'],'exp',.005,'獲得指数 +0.005']
+ ['幻想郷の主人公',['reimu','marisa'],'exp',.005,'獲得指数 +0.005'],
+ ['修練の導き手',['keine','mokou','byakuren'],'mastery',.1,'熟練度EXP +10%'],
+ ['技能の探求者',['nitori','mamizou','miko'],'skill',.05,'SP +5%'],
+ ['幻想郷の知識人',['kosuzu','akyuu','sumireko'],'research',1,'研究pt +1']
 ];
 function collectionLevel(c,s){return collectionThresholds.filter(n=>c[1].every(id=>(s.medalCounts?.[id]||0)>=n)).length;}
+function trainingMedalBonuses(s){
+ const c=s.medalCounts||{}, n=id=>Math.max(0,c[id]||0), tier=k=>collectionLevel(medalCollections.find(x=>x[2]===k),s);
+ return {xpMul:1+(.05*Math.min(20,n('keine'))+.15*Math.min(20,n('byakuren'))+.1*tier('mastery')),rebirthXp:25*Math.min(20,n('mokou')),spPercent:100+2*Math.min(25,n('nitori'))+5*Math.min(20,n('mamizou'))+10*Math.min(20,n('miko'))+5*tier('skill'),research:Math.min(5,Math.floor(n('kosuzu')/5))+Math.min(10,Math.floor(n('akyuu')/3))+Math.min(10,n('sumireko'))+tier('research')};
+}
 function medalShardBonus(s){const c=s.medalCounts||{};return Number((c.eirin||0)>=10)+Number((c.kaguya||0)>=7)+Number((c.okina||0)>=10);}
 function collectionShardBonus(s){return Math.floor(collectionLevel(medalCollections.find(c=>c[2]==='shard'),s)/3);}
 function collectionBonuses(s){
@@ -205,6 +221,7 @@ function renderMedals(){
   ];
   if(medalShardBonus(state)+collectionShardBonus(state)>0) chips.push('<span class="bonus-chip">特定メダル・永遠亭 結晶 +'+(medalShardBonus(state)+collectionShardBonus(state))+'</span>');
   if(mb.expBonus>0) chips.push('<span class="bonus-chip">獲得指数 +'+mb.expBonus.toFixed(3)+'</span>');
+  const tr=trainingMedalBonuses(state); chips.push('<span class="bonus-chip">熟練度EXP ×'+tr.xpMul.toFixed(2)+' · 転生EXP +'+tr.rebirthXp+'</span>','<span class="bonus-chip">SP ×'+(tr.spPercent/100).toFixed(2)+' · 研究pt +'+tr.research+'</span>');
   $('medal-bonus-strip').innerHTML=chips.join('');
   const counts=state.medalCounts||{};
   const sorted=[...medals].sort((a,b)=>{

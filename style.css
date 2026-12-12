@@ -1136,3 +1136,7 @@ body[data-evo="8"] .hero::before {
 .asc-subnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0 12px}.asc-subnav button{position:relative;min-width:0;white-space:normal;padding:8px 12px;font-size:.85rem}.asc-subnav button[aria-pressed="true"]{background:#bda2eb;color:#181225;border-color:#e2d1ff;font-weight:800}.asc-subnav button.has-auto-new::after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#ff626c;box-shadow:0 0 6px #ff626c}#asc-pane-main[hidden],#asc-pane-research[hidden]{display:none!important}
 
 .reb-subnav{grid-template-columns:repeat(3,minmax(0,1fr))}#reb-pane-main[hidden],#reb-pane-mastery[hidden],#reb-pane-skills[hidden]{display:none!important}
+
+.asc-subnav{grid-template-columns:repeat(3,minmax(0,1fr))}
+#asc-pane-trial[hidden],#trial-summary[hidden]{display:none!important}
+#trial-summary{white-space:pre-line;line-height:1.65;overflow-wrap:anywhere}

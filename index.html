@@ -66,19 +66,22 @@
   <div class="side-stack">
     <section class="card ascension-card" id="ascension-card" aria-label="虹彩昇華システム">
       <div class="between"><h2>虹彩昇華（プリズム炉心）</h2><strong id="asc-shards">0 結晶</strong></div>
-      <div class="asc-subnav" role="group" aria-label="昇華画面の切り替え"><button id="asc-tab-main" type="button" aria-pressed="true" aria-controls="asc-pane-main">昇華・結晶強化</button><button id="asc-tab-research" type="button" aria-pressed="false" aria-controls="asc-pane-research">虹彩研究ツリー</button></div>
+      <div class="asc-subnav" role="group" aria-label="昇華画面の切り替え"><button id="asc-tab-main" type="button" aria-pressed="true" aria-controls="asc-pane-main">昇華・結晶強化</button><button id="asc-tab-research" type="button" aria-pressed="false" aria-controls="asc-pane-research">虹彩研究ツリー</button><button id="asc-tab-trial" type="button" aria-pressed="false" aria-controls="asc-pane-trial">試練</button></div>
       <div id="asc-pane-main">
       <p class="label" id="asc-info">資金 e+100 到達で解放。昇華すると資金・バー・虹ポイントをリセットし、上位資源「昇華結晶」を獲得して指数共鳴や上限突破を研究できます。</p>
       <div style="margin-top:6px;"><button type="button" id="ascend-btn">虹彩昇華（資金 e+100 で解放）</button></div>
 
       <div id="asc-reward-breakdown" class="shard-reward-breakdown"></div>
       <div id="asc-list"></div>
+      </div>
+      <div id="asc-pane-trial" hidden>
       <div class="trial-section" id="trial-section">
         <div class="between trial-head">
           <h3>試練のプリズム（制約チャレンジ）</h3>
           <span class="trial-spark-pill" id="trial-spark">輝き 0 · 周期 ×1.000</span>
         </div>
         <p class="label" id="trial-info">昇華後に解放。無料で挑戦し、制限時間内の最高資金に応じてLv.1～100を一括達成。新規Lvの報酬は本編復帰後に反映されます。中断は報酬なし。旧ランク報酬は維持します。</p>
+        <div id="trial-summary" class="shard-reward-breakdown"></div>
         <div id="trial-list"></div>
       </div>
       </div>
