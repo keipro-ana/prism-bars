@@ -157,6 +157,8 @@ const result=vm.runInContext(`(() => {
       test('mastery tab switching',()=>{reset();setRebSubtab('skills');const ok=$('reb-pane-main').hidden&&!$('reb-pane-skills').hidden;setRebSubtab('main');return ok;});
       test('initial levels cannot cause instant rebirth loop',()=>{reset();state.mastery.runs=10;state.mastery.xp.fill(masteryThreshold(50));for(let i=0;i<5;i++)buySkill('start');masteryStart();return !canRebirth()&&state.bars[8].level===4;});
       test('legacy pre-ascension count grants local SP only',()=>{reset();state.rebirthCount=7;delete state.mastery;let a=parseSaveData(state);state.ascensionCount=1;let b=parseSaveData(state);return a.mastery.runs===7&&b.mastery.runs===0;});
+      test('skill buttons survive mastery XP updates',()=>{reset();state.mastery.runs=5;renderMastery();const first=$('skill-list').firstChild, mastery=$('mastery-list').firstChild;masteryAdd(0,100);renderMastery();return first===$('skill-list').firstChild&&mastery!==$('mastery-list').firstChild;});
+      test('skill panel updates on spending and resets',()=>{reset();state.mastery.runs=5;renderMastery();const first=$('skill-list').firstChild;if(!buySkill('start'))return false;renderMastery();if(first===$('skill-list').firstChild||!$('skill-list').innerHTML.includes('残り 4 SP'))return false;reset();renderMastery();return $('skill-list').innerHTML.includes('0/5');});
       reset();render();return out;
     })()`,ctx);
 for(const [name,ok,err] of result) console.log(ok?'PASS':'FAIL',name,err||'');
