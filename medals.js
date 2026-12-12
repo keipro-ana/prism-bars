@@ -43,11 +43,24 @@ const medals = [
 {"id": "akyuu", "name": "稗田阿求", "title": "", "rarity": "SR", "weight": 18, "unlockReq": "ascension", "lockLabel": "昇華後に排出解放", "effText": "3枚ごとに研究pt +1（最大+10）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0},
 {"id": "sumireko", "name": "宇佐見菫子", "title": "", "rarity": "UR", "weight": 6, "unlockReq": "ascension", "lockLabel": "昇華後に排出解放", "effText": "1枚ごとに研究pt +1（最大+10）", "speedMul": 1, "incMul": 1, "fundsMul": 1, "costDisc": 1, "rankBonus": 0, "rebirthBonus": 0, "shardMul": 1, "expBonus": 0}
 ];
+// Battle-only spell medals reuse the existing character portraits.
+const battleMedalDefs=[
+ ['cirno','氷符「アイシクルフォール」','N','attack',.01],
+ ['marisa','恋符「マスタースパーク」','SR','attack',.02],
+ ['sakuya','幻符「殺人ドール」','SR','speed',.01],
+ ['yukari','境界の弾幕','UR','speed',.02],
+ ['sanae','奇跡の弾幕','SR','gold',.02],
+ ['reimu','夢符「夢想封印」','SR','gold',.02]
+];
+for(const [id,name,rarity,kind,value] of battleMedalDefs){
+ medals.push({id:'spell_'+id,name,title:'弾幕戦限定・'+medals.find(m=>m.id===id).name,rarity,weight:0,battleOnly:true,source:id,kind,value,lockLabel:'弾幕戦限定',effText:'1枚につき'+({attack:'攻撃力',speed:'攻撃頻度',gold:'戦闘資金'}[kind])+' +'+(value*100)+'%（最大100枚分）',speedMul:1,incMul:1,fundsMul:1,costDisc:1,rankBonus:0,rebirthBonus:0,shardMul:1,expBonus:0});
+}
 const rarityRank = { UR:4, SR:3, R:2, N:1 };
 const chargeIntervalSec = 300; // 5分
 const maxMedalTickets = 10;
 
 function isMedalEligible(m, s=state){
+  if(m.battleOnly)return !!s.awakening?.count;
   if(!m.unlockReq||s.awakening?.count>0) return true;
   if(m.unlockReq==='rebirth') return (s.rebirthCount||0)>=1 || (s.ascensionCount||0)>=1 || ((s.medalCounts&&s.medalCounts[m.id])||0)>0;
   if(m.unlockReq==='ascension') return (s.ascensionCount||0)>=1 || ((s.medalCounts&&s.medalCounts[m.id])||0)>0;
@@ -55,7 +68,7 @@ function isMedalEligible(m, s=state){
 }
 
 function eligibleMedals(s=state){
-  return medals.filter(m=>isMedalEligible(m, s));
+  return medals.filter(m=>!m.battleOnly&&isMedalEligible(m, s));
 }
 
 
@@ -71,9 +84,16 @@ const medalCollections=[
  ['幻想郷の主人公',['reimu','marisa'],'exp',.005,'獲得指数 +0.005'],
  ['修練の導き手',['keine','mokou','byakuren'],'mastery',.1,'熟練度EXP +10%'],
  ['技能の探求者',['nitori','mamizou','miko'],'skill',.05,'SP +5%'],
- ['幻想郷の知識人',['kosuzu','akyuu','sumireko'],'research',1,'研究pt +1']
+ ['幻想郷の知識人',['kosuzu','akyuu','sumireko'],'research',1,'研究pt +1'],
+ ['氷と魔砲',['spell_cirno','spell_marisa'],'battleAttack',1.05,'攻撃力 ×1.05'],
+ ['時空の境界',['spell_sakuya','spell_yukari'],'battleSpeed',1.05,'攻撃頻度 ×1.05'],
+ ['二人の巫女',['spell_sanae','spell_reimu'],'battleGold',1.05,'戦闘資金 ×1.05']
 ];
 function collectionLevel(c,s){return collectionThresholds.filter(n=>c[1].every(id=>(s.medalCounts?.[id]||0)>=n)).length;}
+function battleMedalBonuses(counts={}){
+ const b={attack:1,speed:1,gold:1};for(const m of medals)if(m.battleOnly)b[m.kind]+=m.value*Math.min(100,counts[m.id]||0);
+ for(const c of medalCollections)if(c[2].startsWith('battle')){const key=c[2].slice(6).toLowerCase();b[key]*=c[3]**collectionLevel(c,{medalCounts:counts});}return b;
+}
 function trainingMedalBonuses(s){
  const c=s.medalCounts||{}, n=id=>Math.max(0,c[id]||0), tier=k=>collectionLevel(medalCollections.find(x=>x[2]===k),s);
  return {xpMul:1+(.05*Math.min(20,n('keine'))+.15*Math.min(20,n('byakuren'))+.1*tier('mastery')),rebirthXp:25*Math.min(20,n('mokou')),spPercent:100+2*Math.min(25,n('nitori'))+5*Math.min(20,n('mamizou'))+10*Math.min(20,n('miko'))+5*tier('skill'),research:Math.min(5,Math.floor(n('kosuzu')/5))+Math.min(10,Math.floor(n('akyuu')/3))+Math.min(10,n('sumireko'))+tier('research')};
@@ -221,6 +241,7 @@ function renderMedals(){
   ];
   if(medalShardBonus(state)+collectionShardBonus(state)>0) chips.push('<span class="bonus-chip">特定メダル・永遠亭 結晶 +'+(medalShardBonus(state)+collectionShardBonus(state))+'</span>');
   if(mb.expBonus>0) chips.push('<span class="bonus-chip">獲得指数 +'+mb.expBonus.toFixed(3)+'</span>');
+  const bm=battleMedalBonuses(state.medalCounts);chips.push('<span class="bonus-chip">弾幕 攻撃×'+bm.attack.toFixed(2)+' · 頻度×'+bm.speed.toFixed(2)+' · G×'+bm.gold.toFixed(2)+'</span>');
   const tr=trainingMedalBonuses(state); chips.push('<span class="bonus-chip">熟練度EXP ×'+tr.xpMul.toFixed(2)+' · 転生EXP +'+tr.rebirthXp+'</span>','<span class="bonus-chip">SP ×'+(tr.spPercent/100).toFixed(2)+' · 研究pt +'+tr.research+'</span>');
   $('medal-bonus-strip').innerHTML=chips.join('');
   const counts=state.medalCounts||{};
@@ -232,7 +253,7 @@ function renderMedals(){
   $('medal-list').innerHTML=sorted.map(m=>{
     const c=counts[m.id]||0;
     const eligible=isMedalEligible(m,state);
-    const lockTag=!eligible && m.lockLabel ? ' <span class="ms-tag">'+m.lockLabel+'</span>' : '';
+    const lockTag=(m.battleOnly||!eligible) && m.lockLabel ? ' <span class="ms-tag">'+m.lockLabel+'</span>' : '';
     return '<div class="medal-item'+(c>0?' owned':'')+(!eligible?' locked-medal':'')+'">'+
       medalDetailButton(m,c)+'<div class="medal-copy"><div class="medal-top"><span class="medal-name"><span class="rarity-badge r-'+m.rarity+'">'+m.rarity+'</span>'+m.name+lockTag+'</span><span class="medal-cnt">'+(eligible?'×'+c:'未解禁')+'</span></div>'+
       '<div class="medal-eff">'+m.effText+'</div></div>'+

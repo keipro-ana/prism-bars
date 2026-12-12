@@ -38,7 +38,7 @@
   </div>
 </header>
 <section class="card hero">
-<div class="score"><div><p class="label">霊力</p><strong class="big" id="funds">0</strong></div><div><p class="label">次の満タンで獲得</p><strong class="big" id="payout">1.00</strong></div></div>
+<div class="score"><div><p class="label">霊力</p><strong class="big" id="funds">0</strong></div><div><p class="label">次の満タンで獲得</p><button type="button" id="gain-detail-open" aria-haspopup="dialog" aria-label="獲得霊力の補正内訳を開く"><strong class="big" id="payout">1.00</strong><span class="gain-detail-icon" aria-hidden="true">ⓘ</span></button></div></div>
 <div class="equation" id="equation"></div>
 <div class="roadmap-bar" id="roadmap-bar" aria-label="進行ステップ">
   <div class="road-step" id="road-1">
@@ -111,11 +111,11 @@
     <section class="card auto-card" aria-label="式神調律システム">
       <div class="between"><h2>式神調律システム</h2><span class="auto-bonus-pill" id="auto-rebirth-bonus">転生報酬 +0%</span></div>
       <p class="label" id="auto-summary">転生を重ねることで、バー強化・昇格・ポイント配分・転生が段階的に自動化され、転生獲得ポイントにボーナスが乗ります。</p>
-      <div class="asc-subnav auto-subnav" role="group" aria-label="自動化画面の切り替え"><button type="button" id="auto-tab-basic" aria-controls="auto-pane-basic" aria-pressed="true">基本</button><button type="button" id="auto-tab-rebirth" aria-controls="auto-pane-rebirth" aria-pressed="false">転生</button><button type="button" id="auto-tab-ascend" aria-controls="auto-pane-ascend" aria-pressed="false">昇華</button><button type="button" id="auto-tab-battle" aria-controls="auto-battle-settings" aria-pressed="false">弾幕戦</button></div>
+      <div class="asc-subnav auto-subnav" role="group" aria-label="自動化画面の切り替え"><button type="button" id="auto-tab-basic" aria-controls="auto-pane-basic" aria-pressed="true">基本</button><button type="button" id="auto-tab-rebirth" aria-controls="auto-pane-rebirth" aria-pressed="false">転生</button><button type="button" id="auto-tab-ascend" aria-controls="auto-pane-ascend" aria-pressed="false">昇華</button><button type="button" id="auto-tab-battle" aria-controls="auto-battle-settings" aria-pressed="false">覚醒</button></div>
       <div id="auto-list"></div><div id="auto-battle-settings" class="auto-pane" hidden><p id="auto-battle-lock" class="label"></p><div id="auto-battle-controls"><div class="auto-item unlocked"><div class="auto-top"><span class="auto-name">⑧ 自動弾幕戦</span></div><p class="auto-desc">解放条件：初回虹彩覚醒</p><div class="battle-settings"><button id="battle-run">自動戦闘 OFF（開始）</button><label>対戦相手<select id="battle-enemy"></select></label><label>戦闘方針<select id="battle-mode"><option value="fixed">固定周回</option><option value="progress">自動進行</option><option value="gold">戦闘資金効率優先</option><option value="medal">メダル効率優先</option><option value="target">指定メダル収集</option><option value="time">討伐時間指定</option></select></label><select id="battle-target" aria-label="収集するメダル" hidden></select><label id="battle-seconds-label" hidden>討伐目標秒数<input id="battle-seconds" type="number" min="1" max="3600" value="10"></label></div></div><div class="auto-item unlocked"><div class="auto-top"><span class="auto-name">⑨ 弾幕星図自動強化</span></div><p class="auto-desc">解放条件：初回虹彩覚醒</p><div class="battle-auto-row"><button id="battle-auto">自動強化 OFF</button><select id="battle-priority" aria-label="自動強化優先系統"><option value="0">火力優先</option><option value="1">速度優先</option><option value="2">報酬優先</option><option value="3">メダル優先</option></select></div></div></div></div>
     </section>
     <section class="card history-card" aria-label="マイルストーン到達タイム履歴">
-      <div class="asc-subnav history-subnav"><button id="hist-tab-rebirth" type="button" aria-pressed="true">転生効率分析</button><button id="hist-tab-ascend" type="button" aria-pressed="false">昇華効率分析</button></div><div id="hist-pane-rebirth">      <div class="between"><h2>到達タイム履歴</h2><strong id="run-elapsed">現在周回 0.0秒</strong></div>
+      <div class="asc-subnav history-subnav"><button id="hist-tab-rebirth" type="button" aria-pressed="true">転生効率分析</button><button id="hist-tab-ascend" type="button" aria-pressed="false">昇華効率分析</button><button id="hist-tab-battle" type="button" aria-pressed="false">弾幕効率分析</button></div><div id="hist-pane-rebirth">      <div class="between"><h2>到達タイム履歴</h2><strong id="run-elapsed">現在周回 0.0秒</strong></div>
       <p class="label">転生（または開始）から各段階に到達するまでの所要時間を、段階ごとに直近10回分記録します。</p>
       <div class="history-controls" id="history-tabs" role="group" aria-label="表示する段階"></div>
       <div class="history-meta">
@@ -123,7 +123,7 @@
         <span>平均：<strong id="history-avg">--</strong></span>
       </div>
       <div id="history-list"></div><div class="eff-panel"><h2>転生効率分析</h2><div class="eff-grid"><div>現在周回<strong id="eff-current"></strong></div><div>現在効率<strong id="eff-rate"></strong></div><div>今回最高<strong id="eff-peak"></strong></div><div>直近10回平均（総pt/総時間）<strong id="eff-average"></strong></div><div>過去最高（確定）<strong id="eff-best"></strong></div><div>前回効率・現在との差<strong id="eff-prev"></strong></div></div><h3>直近10回の転生</h3><div id="eff-history"></div></div>
-</div><div id="hist-pane-ascend" hidden><h2>昇華効率分析</h2><p id="asc-eff-lock">初回虹彩昇華で解放されます。</p><div id="asc-eff-body" hidden><p class="label">本編の進行時間（オフライン進行を含む）を集計。試練中は停止。旧セーブの部分記録は効率集計から除外します。</p><div class="eff-grid"><div>現在の昇華周期<strong id="asc-eff-current">--</strong></div><div>次回獲得予定結晶<strong id="asc-eff-reward">--</strong></div><div>現在の昇華効率<strong id="asc-eff-rate">--</strong></div><div>前回の昇華<strong id="asc-eff-prev">--</strong></div><div>前回効率比<strong id="asc-eff-compare">--</strong></div><div>最高昇華効率<strong id="asc-eff-best">--</strong></div><div>最短昇華時間<strong id="asc-eff-fastest">--</strong></div><div>直近10回平均（総結晶/総時間）<strong id="asc-eff-avg10">--</strong></div><div>直近100回平均（総結晶/総時間）<strong id="asc-eff-avg100">--</strong></div><div>累計獲得結晶<strong id="asc-eff-total">--</strong></div></div><h3>直近10回の昇華・比較グラフ</h3><div id="asc-eff-history"></div></div></div>
+</div><div id="hist-pane-ascend" hidden><h2>昇華効率分析</h2><p id="asc-eff-lock">初回虹彩昇華で解放されます。</p><div id="asc-eff-body" hidden><p class="label">本編の進行時間（オフライン進行を含む）を集計。試練中は停止。旧セーブの部分記録は効率集計から除外します。</p><div class="eff-grid"><div>現在の昇華周期<strong id="asc-eff-current">--</strong></div><div>次回獲得予定結晶<strong id="asc-eff-reward">--</strong></div><div>現在の昇華効率<strong id="asc-eff-rate">--</strong></div><div>前回の昇華<strong id="asc-eff-prev">--</strong></div><div>前回効率比<strong id="asc-eff-compare">--</strong></div><div>最高昇華効率<strong id="asc-eff-best">--</strong></div><div>最短昇華時間<strong id="asc-eff-fastest">--</strong></div><div>直近10回平均（総結晶/総時間）<strong id="asc-eff-avg10">--</strong></div><div>直近100回平均（総結晶/総時間）<strong id="asc-eff-avg100">--</strong></div><div>累計獲得結晶<strong id="asc-eff-total">--</strong></div></div><h3>直近10回の昇華・比較グラフ</h3><div id="asc-eff-history"></div></div></div><div id="hist-pane-battle" hidden><h2>弾幕効率分析</h2><p id="battle-eff-lock">初回虹彩覚醒で解放されます。</p><div id="battle-eff-body" hidden><p id="battle-eff-status" class="label"></p><div class="eff-grid"><div>累計戦闘時間<strong id="battle-eff-time"></strong></div><div>累計討伐<strong id="battle-eff-kills"></strong></div><div>実績 G/h<strong id="battle-eff-gold"></strong></div><div>実績 メダル/h<strong id="battle-eff-medal"></strong></div><div>直近10戦 G/h<strong id="battle-eff-recent-gold"></strong></div><div>直近10戦 メダル/h<strong id="battle-eff-recent-medal"></strong></div><div>資金効率1位<strong id="battle-eff-best-gold"></strong></div><div>メダル効率1位<strong id="battle-eff-best-medal"></strong></div></div><h3>解放済みの敵・周回比較</h3><label>並び順 <select id="battle-eff-sort"><option value="stage">ステージ順</option><option value="gold">資金効率順</option><option value="medal">メダル効率順</option><option value="spell">限定メダル効率順</option><option value="sec">討伐時間順</option></select></label><p class="label">現在の強化で満タンの敵を倒す場合の概算。会心・追加攻撃は平均化し、通常・限定メダルの追加獲得も含みます。実測値とは異なります。</p><div class="battle-eff-scroll"><table class="battle-eff-table"><thead><tr><th>対戦相手</th><th>討伐秒</th><th>G/h</th><th>メダル/h</th><th>限定/h</th><th>討伐数</th></tr></thead><tbody id="battle-eff-rows"></tbody></table></div><h3>直近10戦の実測</h3><div id="battle-eff-history"></div></div></div>
     </section>
     <section class="card medals-card" aria-label="虹メダル">
       <div class="between"><h2>幻想郷の虹メダル</h2><strong id="medal-total">0 枚</strong></div>
@@ -143,12 +143,12 @@
       <div class="bonus-strip" id="medal-bonus-strip"></div>
       <h3>幻想縁起・メダル収集（自動適用）</h3><div id="collection-list"></div><div id="medal-list"></div>
     </section>
-    <section class="card achievements-card" aria-label="幻想郷の実績"><div class="between"><h2>幻想郷の実績</h2><strong id="achievement-count"></strong></div><div class="bonus-strip" id="achievement-bonus"></div><p class="label">1段階ごとに獲得霊力 ×1.05。転生・昇華でも維持。試練中は達成記録を更新しません。</p><div id="achievement-list"></div></section>
+    <section class="card achievements-card" aria-label="幻想郷の実績"><div class="between"><h2>幻想郷の実績</h2><strong id="achievement-count"></strong></div><div class="bonus-strip" id="achievement-bonus"></div><p class="label">1段階ごとに獲得霊力 ×1.05。転生・昇華でも維持。試練中は達成記録を更新しません。</p><div id="achievement-list"></div><div id="extra-achievement-list"></div></section>
     <section class="card milestones-card" aria-label="マイルストーンと称号">
       <div class="between"><h2>異変の記録・称号</h2><strong id="ms-count">0 / 18</strong></div>
       <div class="milestone-summary"><span>現在の称号：<strong id="ms-title">幻想郷の旅人</strong></span><span id="ms-evo-desc">虹彩 Lv.1</span></div>
       <div class="bonus-strip" id="bonus-strip"></div>
-      <div id="milestone-list"></div>
+      <div id="milestone-list"></div><div id="extra-title-list"></div>
     </section>
   </div>
 </div>
@@ -182,6 +182,7 @@
   </div>
 </div>
 <dialog id="medal-detail-dialog" aria-label="メダル詳細"><button type="button" id="medal-detail-close" aria-label="閉じる">閉じる ×</button><div id="medal-detail-body"></div></dialog>
+<dialog id="gain-detail-dialog" aria-labelledby="gain-detail-title"><div class="between"><h3 id="gain-detail-title">獲得霊力の補正内訳</h3><button type="button" id="gain-detail-close">閉じる ×</button></div><div id="gain-detail-body"></div></dialog>
 <script src="sound.js"></script>
 <script src="medals.js"></script>
 <script src="titles.js"></script>
