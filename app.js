@@ -464,20 +464,22 @@ function bindResearch(){const el=$('research-tree');if(!el)return;el.addEventLis
 const skillDefs=[['start','初動強化',5,'全バー初期Lv +1'],['exp','成長促進',10,'熟練度EXP +10%'],['cost','経済効率',10,'通常強化費用 −2%'],['rank','昇格技術',5,'昇格費用指数 −0.1'],['rainbow','虹の循環',10,'転生報酬 +5%'],['funds','資金錬成',10,'資金 ×1.1']];
 const masteryCap=50;
 const masteryThreshold=lv=>Math.ceil(100*(1.35**lv-1)/.35);
-function cleanMastery(raw){const r={runs:Number.isSafeInteger(raw?.runs)&&raw.runs>=0?raw.runs:0,xp:Array.from({length:10},(_,i)=>Math.min(masteryThreshold(50),Math.max(0,Number.isFinite(raw?.xp?.[i])?raw.xp[i]:0))),skills:{},seen:typeof raw?.seen==='string'?raw.seen:''};let left=r.runs;for(const [id,,cap] of skillDefs){const n=Math.min(cap,left,Math.max(0,Math.floor(Number(raw?.skills?.[id])||0)));r.skills[id]=n;left-=n;}return r;}
+const skillCost=lv=>lv*(lv+1)/2;
+function cleanMastery(raw,history=[]){const runs=Number.isSafeInteger(raw?.runs)&&raw.runs>=0?raw.runs:0;const legacy=!Number.isSafeInteger(raw?.bestPP)||raw.bestPP<0;const bestPP=legacy?(runs?Math.max(0,...history.slice(-runs).map(x=>x.points)):0):raw.bestPP;const r={runs,bestPP,xp:Array.from({length:10},(_,i)=>Math.min(masteryThreshold(50),Math.max(0,Number.isFinite(raw?.xp?.[i])?raw.xp[i]:0))),skills:{},seen:typeof raw?.seen==='string'?raw.seen:''};let left=bestPP;for(const [id,,cap] of skillDefs){let n=legacy?0:Math.min(cap,Math.max(0,Math.floor(Number(raw?.skills?.[id])||0)));while(skillCost(n)>left)n--;r.skills[id]=n;left-=skillCost(n);}return r;}
+function skillReward(reward,s=state){return Math.max(0,reward-(s.mastery?.bestPP||0));}
 function masteryLv(i,s=state){if(activeTrial||!s.mastery?.runs)return 0;let lo=0,hi=50;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(s.mastery.xp[i]>=masteryThreshold(m))lo=m;else hi=m-1;}return lo;}
-function skillLv(id,s=state){return !activeTrial&&s.mastery?.runs>=5?s.mastery.skills[id]||0:0;}
-function skillPoints(s=state){return Math.max(0,(s.mastery?.runs||0)-Object.values(s.mastery?.skills||{}).reduce((a,b)=>a+b,0));}
+function skillLv(id,s=state){return !activeTrial&&s.mastery?.runs>=1?s.mastery.skills[id]||0:0;}
+function skillPoints(s=state){return Math.max(0,(s.mastery?.bestPP||0)-Object.values(s.mastery?.skills||{}).reduce((a,b)=>a+skillCost(b),0));}
 function masteryAdd(i,n){if(activeTrial||!state.mastery?.runs||!(n>0))return;const lv=masteryLv(i);state.mastery.xp[i]=Math.min(masteryThreshold(50),state.mastery.xp[i]+n*(1+.1*skillLv('exp'))*(lv>=30?2:1));}
 function masterySpeed(i){const l=masteryLv(i);return .98**l*(l>=25?.8:1);}
 function masteryCost(i){const l=masteryLv(i);return .98**l*(l>=10?.8:1)*(l>=20?.8:1)*(1-.02*skillLv('cost'));}
 function masteryFunds(){return defs.reduce((n,_,i)=>n+masteryLv(i),0)*Math.log10(1.05)+skillLv('funds')*Math.log10(1.1);}
 function masteryStart(){for(let i=0;i<10;i++){const l=masteryLv(i);state.bars[i].level=Math.max(state.bars[i].level,(l>=15?10:l>=5?5:0)+skillLv('start'));if(i===8)state.bars[i].level=Math.min(state.bars[i].level,unlockLevel-1);state.bars[i].due=isUnlocked(state.bars,i)?period(i):null;}}
-function buySkill(id){const d=skillDefs.find(x=>x[0]===id);if(!d||activeTrial||state.mastery.runs<5||skillPoints()<1||skillLv(id)>=d[2])return false;state.mastery.skills[id]=(state.mastery.skills[id]||0)+1;return true;}
+function buySkill(id){const d=skillDefs.find(x=>x[0]===id);if(!d||activeTrial||state.mastery.runs<1||skillPoints()<skillLv(id)+1||skillLv(id)>=d[2])return false;state.mastery.skills[id]=(state.mastery.skills[id]||0)+1;return true;}
 let rebSubtab='main';
 function setRebSubtab(t){rebSubtab=['main','mastery','skills'].includes(t)?t:'main';for(const n of ['main','mastery','skills']){$('reb-pane-'+n).hidden=n!==rebSubtab;$('reb-tab-'+n).setAttribute('aria-pressed',String(n===rebSubtab));}renderMobileNavBadges();}
 let masteryRenderSig='',skillRenderSig='';
-function renderMastery(){const m=state.mastery||cleanMastery();const sig=JSON.stringify([m.runs,m.xp.map(Math.floor),!!activeTrial]);if(sig!==masteryRenderSig){masteryRenderSig=sig;const total=defs.reduce((n,_,i)=>n+masteryLv(i),0);$('mastery-list').innerHTML=activeTrial?'試練中は無効':!m.runs?'初回転生で解放': '<p>総合熟練度 Lv.'+total+' · 資金 ×'+moneyLog(total*Math.log10(1.05))+'</p>'+defs.map((d,i)=>{const l=masteryLv(i),a=masteryThreshold(l),b=masteryThreshold(l+1),v=m.xp[i],pct=l===50?100:Math.min(100,100*(v-a)/(b-a));return '<div class="achievement-item"><div class="between"><b style="color:'+d[1]+'">'+d[0]+'</b><strong>Lv.'+l+' / 50</strong></div><div class="eff-track"><div style="width:'+pct+'%;background:'+d[1]+'"></div></div><small>EXP '+(l===50?'MAX':Math.floor(v-a)+' / '+(b-a))+' · 周期 ×'+masterySpeed(i).toFixed(3)+' · 費用 ×'+masteryCost(i).toFixed(3)+' · 加算 +'+2*l+'%</small></div>';}).join('');}const skillSig=JSON.stringify([m.runs,m.skills,!!activeTrial]);if(skillSig===skillRenderSig)return;skillRenderSig=skillSig;$('skill-list').innerHTML=activeTrial?'試練中は無効':m.runs<5?'今回の昇華周期で転生5回すると解放（'+m.runs+'/5）':'<p>残り '+skillPoints()+' SP · 転生1回につき1 SP</p>'+skillDefs.map(([id,n,cap,d])=>'<div class="achievement-item"><div class="between"><b>'+n+'</b><strong>Lv.'+skillLv(id)+' / '+cap+'</strong></div><small>'+d+' / Lv</small><button data-skill="'+id+'" '+(skillPoints()<1||skillLv(id)>=cap?'disabled':'')+'>強化（1 SP）</button></div>').join('');}
+function renderMastery(){const m=state.mastery||cleanMastery();const sig=JSON.stringify([m.runs,m.xp.map(Math.floor),m.skills,!!activeTrial]);if(sig!==masteryRenderSig){masteryRenderSig=sig;const total=defs.reduce((n,_,i)=>n+masteryLv(i),0);$('mastery-list').innerHTML=activeTrial?'試練中は無効':!m.runs?'初回転生で解放': '<p>総合熟練度 Lv.'+total+' · 資金 ×'+moneyLog(total*Math.log10(1.05))+'</p>'+defs.map((d,i)=>{const l=masteryLv(i),a=masteryThreshold(l),b=masteryThreshold(l+1),v=m.xp[i],pct=l===50?100:Math.min(100,100*(v-a)/(b-a));return '<div class="achievement-item"><div class="between"><b style="color:'+d[1]+'">'+d[0]+'</b><strong>Lv.'+l+' / 50</strong></div><div class="eff-track"><div style="width:'+pct+'%;background:'+d[1]+'"></div></div><small>EXP '+(l===50?'MAX':Math.floor(v-a)+' / '+(b-a))+' · 周期 ×'+masterySpeed(i).toFixed(3)+' · 費用 ×'+masteryCost(i).toFixed(3)+' · 加算 +'+2*l+'%</small></div>';}).join('');}const skillSig=JSON.stringify([m.runs,m.bestPP,m.skills,!!activeTrial]);if(skillSig===skillRenderSig)return;skillRenderSig=skillSig;$('skill-list').innerHTML=activeTrial?'試練中は無効':!m.runs?'初回転生で解放':'<p>残り '+skillPoints()+' SP · 最高獲得PP '+m.bestPP+'（今回の昇華周期）</p><p class="label">最高PPの更新差分だけSPを獲得</p>'+skillDefs.map(([id,n,cap,d])=>'<div class="achievement-item"><div class="between"><b>'+n+'</b><strong>Lv.'+skillLv(id)+' / '+cap+'</strong></div><small>'+d+' / Lv</small><button data-skill="'+id+'" '+(skillPoints()<skillLv(id)+1||skillLv(id)>=cap?'disabled':'')+'>強化（'+(skillLv(id)+1)+' SP）</button></div>').join('');}
 function fresh(){
   return {
     mastery:cleanMastery(),research:{owned:[],lastTrial:'',seen:'',adaptive:false,autoDraw:false,rarity:'all',presets:[null,null]},achievements:Object.fromEntries(achievementDefs.map(d=>[d[0],0])),rebirthStats:cleanRebirthStats(),cycleVersion:5,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
@@ -653,7 +655,7 @@ function parseSaveData(rawInput){
       data.trialProgress=cloneTrialProgress(data.trialProgress);
       data.achievements=normalizeAchievements(data);
       data.research=cleanResearch(data);
-      data.mastery=cleanMastery(data.mastery??{runs:data.ascensionCount===0?data.rebirthCount:0});
+      data.mastery=cleanMastery(data.mastery??{runs:data.ascensionCount===0?data.rebirthCount:0},data.rebirthStats.history);
       data.cycleVersion=5;
       return data;
     }
@@ -760,7 +762,7 @@ function rebirth(){
   const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,autoAscSpendUnlocked,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
   const stats=recordRebirthStats(state,reward);
   const nextRebirthCount=(rebirthCount||0)+1;
-  const mastery=cleanMastery(state.mastery);mastery.runs++;
+  const mastery=cleanMastery(state.mastery);mastery.runs++;mastery.bestPP=Math.max(mastery.bestPP,reward);
   state={
     ...fresh(),
     achievements:achievementRecord,
@@ -1703,7 +1705,7 @@ function renderMobileNavBadges(){
   if(!activeTrial&&ascSubtab==='research'&&(!ascMobileLayout.matches||$('game').dataset.mobilePanel==='ascend')&&state.research&&state.research.seen!==researchSig){state.research.seen=researchSig;save();}
   const newResearch=!activeTrial&&researchSig!==''&&state.research?.seen!==researchSig;
   $('asc-tab-research').classList.toggle('has-auto-new',newResearch);
-  const m=state.mastery;const ms=m?.runs>=5?'skills':m?.runs?'mastery':'';if(!activeTrial&&ms&&rebSubtab===ms&&(!ascMobileLayout.matches||$('game').dataset.mobilePanel==='points')&&m.seen!==ms){m.seen=ms;save();}const newMastery=!activeTrial&&!!ms&&m.seen!==ms;$('reb-tab-mastery').classList.toggle('has-auto-new',newMastery&&ms==='mastery');$('reb-tab-skills').classList.toggle('has-auto-new',newMastery&&ms==='skills');
+  const m=state.mastery;const seen=new Set((m?.seen||'').split(','));if(!activeTrial&&m?.runs&&['mastery','skills'].includes(rebSubtab)&&(!ascMobileLayout.matches||$('game').dataset.mobilePanel==='points')&&!seen.has(rebSubtab)){seen.add(rebSubtab);m.seen=[...seen].filter(Boolean).join(',');save();}const newMasteryTab=!activeTrial&&!!m?.runs&&!seen.has('mastery'),newSkillTab=!activeTrial&&!!m?.runs&&!seen.has('skills');const newMastery=newMasteryTab||newSkillTab;$('reb-tab-mastery').classList.toggle('has-auto-new',newMasteryTab);$('reb-tab-skills').classList.toggle('has-auto-new',newSkillTab);
   const newAuto=autoNoticePending(state,'seen').length>0;
   const readyMap = {
     ascend: canAscend(state),
@@ -1734,6 +1736,7 @@ function render(){
   $('point-info').textContent=canRebirth()?'資金の指数・称号・メダル・自動化に応じて転生報酬が増加します。':
     (activeTrial?'試練中は転生できません。':'全10色を解放すると転生できます。');
   $('rebirth').disabled=!canRebirth();
+  $('skill-reward-preview').textContent='今回の昇華周期の最高獲得PP：'+(state.mastery?.bestPP||0)+' PP · 次回獲得SP：+'+(canRebirth()?skillReward(rebirthReward()):0)+' SP';
   $('rebirth').textContent=canRebirth()?'転生で +'+rebirthReward()+' pt':(activeTrial?'転生（試練中は不可）':'転生（虹バー解放で有効）');
   const gQ=pointQuote('growth'), sQ=pointQuote('speed'), rQ=pointQuote('rank');
   const pointCost=(q,capped)=>capped?'上限到達':q.count?'+'+amount(q.count)+' 段階 / '+amount(q.cost)+' pt':'購入できるポイントなし';
@@ -1823,7 +1826,7 @@ $('rebirth').onclick=()=>{
   openModal({
     title:'転生の確認',
     body:'資金・バーのレベル・昇格・倍率を初期状態に戻して転生しますか？ 虹ポイント・虹ポイント強化・自動調律の解放状態・虹メダル・称号と永続ボーナスは引き継がれます。',
-    sub:'獲得予定：虹ポイント +' + reward + ' pt',
+    sub:'獲得予定：虹ポイント +' + reward + ' pt / 技能ポイント +' + skillReward(reward) + ' SP',
     okText:'転生する',
     onConfirm:()=>{
       sync();
