@@ -16,10 +16,10 @@ const milestones = [
   { id:'points_25', name:'虹彩の超越者', desc:'累計虹ポイントが25 ptに到達する', rewardText:'全バー周期 ×0.92 · 満タン加算 ×1.50', speedMul:0.92, incMul:1.5, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'all_promo_6', name:'六極の天蓋', desc:'全10色のバーをそれぞれ6回昇格する', rewardText:'満タン加算 ×1.80 · 転生獲得 +2 pt', speedMul:1, incMul:1.8, rebirthBonus:2, shardMul:1, expBonus:0 },
   // 虹彩昇華（プリズム炉心）対応マイルストーン
-  { id:'ascend_1', name:'炉心の点火者', desc:'虹彩昇華を1回実行する', rewardText:'獲得昇華結晶 ×1.15 · 全バー周期 ×0.94', speedMul:0.94, incMul:1, rebirthBonus:0, shardMul:1.15, expBonus:0 },
+  { id:'ascend_1', name:'炉心の点火者', desc:'虹彩昇華を1回実行する', rewardText:'全バー周期 ×0.94', speedMul:0.94, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0 },
   { id:'funds_1e150', name:'百五十桁の境界', desc:'資金 1.000e+150 に到達する', rewardText:'満タン獲得指数 +0.02', speedMul:1, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0.02 },
-  { id:'ascend_5', name:'次元の錬金術師', desc:'虹彩昇華を累計5回実行する', rewardText:'獲得昇華結晶 ×1.25 · 転生獲得 +3 pt', speedMul:1, incMul:1, rebirthBonus:3, shardMul:1.25, expBonus:0 },
-  { id:'all_promo_10', name:'十極のプリズム炉心', desc:'全10色のバーをそれぞれ10回昇格する', rewardText:'満タン獲得指数 +0.04 · 獲得結晶 ×1.30', speedMul:1, incMul:1, rebirthBonus:0, shardMul:1.3, expBonus:0.04 }
+  { id:'ascend_5', name:'次元の錬金術師', desc:'虹彩昇華を累計5回実行する', rewardText:'転生獲得 +3 pt', speedMul:1, incMul:1, rebirthBonus:3, shardMul:1, expBonus:0 },
+  { id:'all_promo_10', name:'十極のプリズム炉心', desc:'全10色のバーをそれぞれ10回昇格する', rewardText:'満タン獲得指数 +0.04', speedMul:1, incMul:1, rebirthBonus:0, shardMul:1, expBonus:0.04 }
 ];
 const evoLevels = [
   { lv:1, label:'虹彩 Lv.1', title:'微光の観測者', aura1:'#172f4d', aura2:'#281845', aura3:'transparent', glow:1.0 },

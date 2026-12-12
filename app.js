@@ -114,7 +114,7 @@ const prismTrials = [
  {id:'extreme_sprint',name:'③ 極限スプリントの試練',duration:45,base:1.2,linear:8,quadratic:2,desc:'制限時間45秒の短期決戦。',rewardText:'獲得指数 +0.005 / Lv'},
  {id:'color_seal',name:'④ 色彩封印の試練',duration:75,barLimit:6,base:1.7,linear:6,quadratic:1.5,desc:'赤～橙の6色のみ使用可能。',rewardText:'満タン加算 ×1.05 / Lv'},
  {id:'eternal_seal',name:'⑤ 永続封印の試練',duration:180,seal:true,disableAuto:true,base:1.7,linear:0.006,quadratic:0.00002,desc:'昇華研究・称号・メダル・試練報酬・自動化なし。純粋な操作で競う。',rewardText:'転生報酬 ×1.005 / Lv'},
- {id:'no_promotion',name:'⑥ 昇格禁止の試練',duration:75,noPromotion:true,base:1.7,linear:4,quadratic:0.5,desc:'Lv.60まで強化可能。昇格禁止。',rewardText:'昇華結晶 ×1.03 / Lv'}
+ {id:'no_promotion',name:'⑥ 昇格禁止の試練',duration:75,noPromotion:true,base:1.7,linear:4,quadratic:0.5,desc:'Lv.60まで強化可能。昇格禁止。',rewardText:'昇華結晶 +1 / 25Lv（最大+4）'}
 ];
 const trialRankOrder={'未挑戦':0,C:1,B:2,A:3,S:4};
 let trialSnapshot=null, activeTrial=null;
@@ -140,7 +140,7 @@ function trialBonuses(s=state){
  else if(rk==='A'){speedMul*=.955;expBonus+=.015;}
  else if(rk==='S'){const pair={manual_resonance:[.95,.02],gravity_prism:[.93,.03],extreme_sprint:[.92,.04]}[id];speedMul*=pair[0];expBonus+=pair[1];}
  }
- return {speedMul:speedMul*Math.max(.65,.99**Math.min(40,tp.spark)),expBonus,costReduction:.1*l.gravity_prism,incLog:l.color_seal*Math.log10(1.05),pointMul:1.005**l.eternal_seal,shardMul:1.03**l.no_promotion,spark:tp.spark};
+ return {speedMul:speedMul*Math.max(.65,.99**Math.min(40,tp.spark)),expBonus,costReduction:.1*l.gravity_prism,incLog:l.color_seal*Math.log10(1.05),pointMul:1.005**l.eternal_seal,shardBonus:Math.floor(l.no_promotion/25),spark:tp.spark};
 }
 function getActiveTrialDef(){return activeTrial?prismTrials.find(t=>t.id===activeTrial.id):null;}
 function recordTrialPeak(){if(activeTrial)activeTrial.peak=Math.max(activeTrial.peak,state.fundsLog);}
@@ -231,11 +231,31 @@ function isAscensionUnlocked(s){
 function canAscend(s=state){
   return !activeTrial && isAscensionUnlocked(s) && Number.isFinite(s.fundsLog) && s.fundsLog >= ascensionUnlockLog;
 }
+// Funds are only an eligibility gate, never a reward multiplier.
+function ascensionShardBreakdown(s=state){
+  const levels=cloneTrialProgress(s.trialProgress).bestLevels;
+  const trialTotal=Object.values(levels).reduce((a,b)=>a+b,0);
+  const counts=s.medalCounts||{};
+  const types=medals.filter(m=>counts[m.id]>0).length;
+  const collectionTotal=medalCollections.reduce((a,c)=>a+collectionLevel(c,s),0);
+  const records=achievementCount(s.achievements);
+  const special=medalShardBonus(s);
+  const research=['g5','a5','e5'].filter(id=>researchHas(id,s)).length;
+  const rows=[
+    ['基本獲得量',1,'毎回固定'],
+    ['試練',Math.floor(trialTotal/50),'合計Lv. '+trialTotal+' / 600（50ごと、最大12）'],
+    ['昇格禁止の試練',Math.floor(levels.no_promotion/25),'Lv. '+levels.no_promotion+' / 25ごと（最大4）'],
+    ['実績',Math.floor(records/50),'達成 '+records+' 段階 / 50ごと'],
+    ['メダル種類',Math.floor(types/5),types+' / 27種類（5種類ごと）'],
+    ['特定メダル',special,'永琳10枚・輝夜7枚・隠岐奈10枚で各+1（各最大+1）'],
+    ['コレクション',Math.floor(collectionTotal/10),collectionTotal+' / 48段階（10段階ごと）'],
+    ['永遠亭',collectionShardBonus(s),'3段階ごと（最大2）'],
+    ['虹彩研究',research,'各ルート最終研究で+1（最大3）']
+  ];
+  return {rows,total:rows.reduce((n,r)=>n+r[1],0)};
+}
 function ascensionShardReward(s=state){
-  if(!Number.isFinite(s.fundsLog) || s.fundsLog < ascensionUnlockLog) return 0;
-  const over = s.fundsLog - ascensionUnlockLog;
-  const mul = milestoneBonuses(s).shardMul * medalBonuses(s).shardMul * trialBonuses(s).shardMul;
-  return Math.max(1, safeCurrency(((1 + over / 35) ** 1.15) * mul));
+  return canAscend(s)?ascensionShardBreakdown(s).total:0;
 }
 function ascBonuses(s=state){
   const u = (s && s.ascUpgrades) || {};
@@ -272,7 +292,6 @@ function defaultAutoSettings(){
     rebirthTargetPoints: 5,
     autoAscend: false,
     pauseRebirthForAscend: true,
-    ascendTargetShards: 10,
     autoAscSpend: false,
     ascSpendStrategy: 'balanced',
     autoRebirthDelayMs: 0,
@@ -412,17 +431,17 @@ const researchDefs=[
  ['g2','記憶継承',2,'転生直後の赤・青バーをLv.10にする'],
  ['g3','昇格準備',3,'全バーの通常強化費用を10%軽減'],
  ['g4','成長の極意',5,'転生直後の赤・青・緑バーをLv.10にする'],
- ['g5','虹の初動',8,'転生直後の赤・青・緑・黄バーをLv.10にする'],
+ ['g5','虹の初動',8,'転生直後の赤・青・緑・黄バーをLv.10にする。昇華結晶+1'],
  ['a1','自動化研究',1,'自動虹ポイント配分の1回の処理上限を50から100にする'],
  ['a2','高速調律',2,'自動昇華結晶配分の1回の処理上限を100から150にする'],
  ['a3','適応転生',3,'自動転生の適応目標を設定可能にする（直近3回の平均報酬）'],
  ['a4','完全調律',5,'自動転生設定を2枠保存・復元できる'],
- ['a5','自動抽選',8,'抽選権が10回に達したら自動でまとめて抽選する（ON/OFF可）'],
+ ['a5','自動抽選',8,'抽選権が10回に達したら自動でまとめて抽選する（ON/OFF可）。昇華結晶+1'],
  ['e1','探索研究',1,'メダル抽選権チャージ速度 +5%'],
  ['e2','二重発見',2,'抽選ごとに10%の確率で追加メダル1枚'],
  ['e3','選択召喚',3,'指定レアリティの抽選重みを2倍にする（確定排出ではない）'],
  ['e4','探索の極意',5,'メダルチャージ速度を合計+10%にする'],
- ['e5','試練の極意',8,'試練結果画面から同じ試練に再挑戦できる（自動再挑戦は将来対応）']
+ ['e5','試練の極意',8,'試練結果画面から同じ試練に再挑戦できる（自動再挑戦は将来対応）。昇華結晶+1']
 ];
 const researchRewards=[['funds',100,1],['funds',200,1],['funds',300,1],['trials',10,1],['trials',25,1],['achievements',50,1],['achievements',100,1]];
 function researchTotal(s){if(!(s.ascensionCount>0))return 0;const a=s.achievements||{};return safeCurrency(3+Math.max(0,s.ascensionCount-1)+researchRewards.reduce((sum,[k,t,p])=>sum+((k==='achievements'?achievementCount(a):a[k]||0)>=t?p:0),0));}
@@ -441,9 +460,27 @@ let lastResearchSig='';
 function renderResearch(){const el=$('research-tree');if(!el)return;const s=activeTrial?trialSnapshot.state:state;const r=s.research||cleanResearch(s);const total=researchTotal(s),avail=researchAvailable(s),choices=researchChoices(s);$('research-points').textContent=avail+' / '+total+' pt';const sig=JSON.stringify([s.ascensionCount>0,total,avail,r.owned,r.adaptive,r.autoDraw,r.rarity,r.presets,choices,!!activeTrial,r.lastTrial]);if(sig===lastResearchSig)return;lastResearchSig=sig;if(!s.ascensionCount){el.innerHTML='<p>初回虹彩昇華で解放されます。</p>';return;}const disabled=activeTrial?' disabled':'';el.innerHTML='<p class="label">初回昇華3pt、以後1回ごとに1pt。資金e+100/200/300、試練合計Lv.10/25、実績50/100段階で各1pt（各初回のみ）。試練中は研究効果無効。</p><div class="research-routes">'+['g','a','e'].map((route,i)=>'<div class="research-route route-'+route+'"><h3>'+['成長','自動化','探索'][i]+'</h3>'+researchDefs.filter(d=>d[0][0]===route).map(([id,n,c,d])=>'<button type="button" data-research-buy="'+id+'" class="research-node '+(r.owned.includes(id)?'researched':'')+'"'+(choices.includes(id)?'':' disabled')+'><b>'+n+'</b><small>'+d+'</small><span>'+(r.owned.includes(id)?'研究済み':c+' pt')+'</span></button>').join('')+'</div>').join('')+'</div><div class="research-options">'+(r.owned.includes('a3')?'<label><input id="research-adaptive" type="checkbox" '+(r.adaptive?'checked':'')+disabled+'> ポイント指定時に適応目標を使用</label>':'')+(r.owned.includes('a4')?[0,1].map(i=>'<div>設定枠 '+(i+1)+' <button data-research-preset="save'+i+'"'+disabled+'>保存</button> <button data-research-preset="load'+i+'"'+(r.presets[i]&&!activeTrial?'':' disabled')+'>復元</button></div>').join(''):'')+(r.owned.includes('a5')?'<label><input id="research-autodraw" type="checkbox" '+(r.autoDraw?'checked':'')+disabled+'> 自動抽選</label>':'')+(r.owned.includes('e3')?'<label>優先レアリティ <select id="research-rarity"'+disabled+'>'+['all','N','R','SR','UR'].map(x=>'<option value="'+x+'"'+(r.rarity===x?' selected':'')+'>'+(x==='all'?'指定なし':x)+'</option>').join('')+'</select></label>':'')+(r.owned.includes('e5')&&r.lastTrial?'<button id="research-retry"'+disabled+'>前回の試練に再挑戦</button>':'')+'<button id="research-reset"'+disabled+'>研究を振り直す（無料）</button><p class="label">虹彩覚醒：今後追加予定</p></div>';}
 function bindResearch(){const el=$('research-tree');if(!el)return;el.addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn||activeTrial)return;const id=btn.dataset.researchBuy,p=btn.dataset.researchPreset;if(id){if(!buyResearch(id))return;}else if(p&&researchHas('a4')){const i=Number(p.at(-1));if(p.startsWith('save'))state.research.presets[i]=researchPreset(state.autoSettings);else if(state.research.presets[i])Object.assign(state.autoSettings,state.research.presets[i]);else return;}else if(btn.id==='research-reset'){openModal({title:'研究の振り直し',body:'すべての研究を解除して研究ポイントを返還します。現在のバーはそのままです。',okText:'振り直す',onConfirm:()=>{resetResearch();save();render();}});return;}else if(btn.id==='research-retry'&&researchHas('e5')&&state.research.lastTrial){startPrismTrial(state.research.lastTrial);}else return;save();render();});el.addEventListener('change',e=>{if(activeTrial)return;const t=e.target;if(t.id==='research-adaptive'&&researchHas('a3'))state.research.adaptive=t.checked;else if(t.id==='research-autodraw'&&researchHas('a5'))state.research.autoDraw=t.checked;else if(t.id==='research-rarity'&&researchHas('e3'))state.research.rarity=['N','R','SR','UR'].includes(t.value)?t.value:'all';else return;save();render();});}
 
+// Progress local to the current ascension; no trial farming.
+const skillDefs=[['start','初動強化',5,'全バー初期Lv +1'],['exp','成長促進',10,'熟練度EXP +10%'],['cost','経済効率',10,'通常強化費用 −2%'],['rank','昇格技術',5,'昇格費用指数 −0.1'],['rainbow','虹の循環',10,'転生報酬 +5%'],['funds','資金錬成',10,'資金 ×1.1']];
+const masteryCap=50;
+const masteryThreshold=lv=>Math.ceil(100*(1.35**lv-1)/.35);
+function cleanMastery(raw){const r={runs:Number.isSafeInteger(raw?.runs)&&raw.runs>=0?raw.runs:0,xp:Array.from({length:10},(_,i)=>Math.min(masteryThreshold(50),Math.max(0,Number.isFinite(raw?.xp?.[i])?raw.xp[i]:0))),skills:{},seen:typeof raw?.seen==='string'?raw.seen:''};let left=r.runs;for(const [id,,cap] of skillDefs){const n=Math.min(cap,left,Math.max(0,Math.floor(Number(raw?.skills?.[id])||0)));r.skills[id]=n;left-=n;}return r;}
+function masteryLv(i,s=state){if(activeTrial||!s.mastery?.runs)return 0;let lo=0,hi=50;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(s.mastery.xp[i]>=masteryThreshold(m))lo=m;else hi=m-1;}return lo;}
+function skillLv(id,s=state){return !activeTrial&&s.mastery?.runs>=5?s.mastery.skills[id]||0:0;}
+function skillPoints(s=state){return Math.max(0,(s.mastery?.runs||0)-Object.values(s.mastery?.skills||{}).reduce((a,b)=>a+b,0));}
+function masteryAdd(i,n){if(activeTrial||!state.mastery?.runs||!(n>0))return;const lv=masteryLv(i);state.mastery.xp[i]=Math.min(masteryThreshold(50),state.mastery.xp[i]+n*(1+.1*skillLv('exp'))*(lv>=30?2:1));}
+function masterySpeed(i){const l=masteryLv(i);return .98**l*(l>=25?.8:1);}
+function masteryCost(i){const l=masteryLv(i);return .98**l*(l>=10?.8:1)*(l>=20?.8:1)*(1-.02*skillLv('cost'));}
+function masteryFunds(){return defs.reduce((n,_,i)=>n+masteryLv(i),0)*Math.log10(1.05)+skillLv('funds')*Math.log10(1.1);}
+function masteryStart(){for(let i=0;i<10;i++){const l=masteryLv(i);state.bars[i].level=Math.max(state.bars[i].level,(l>=15?10:l>=5?5:0)+skillLv('start'));if(i===8)state.bars[i].level=Math.min(state.bars[i].level,unlockLevel-1);state.bars[i].due=isUnlocked(state.bars,i)?period(i):null;}}
+function buySkill(id){const d=skillDefs.find(x=>x[0]===id);if(!d||activeTrial||state.mastery.runs<5||skillPoints()<1||skillLv(id)>=d[2])return false;state.mastery.skills[id]=(state.mastery.skills[id]||0)+1;return true;}
+let rebSubtab='main';
+function setRebSubtab(t){rebSubtab=['main','mastery','skills'].includes(t)?t:'main';for(const n of ['main','mastery','skills']){$('reb-pane-'+n).hidden=n!==rebSubtab;$('reb-tab-'+n).setAttribute('aria-pressed',String(n===rebSubtab));}renderMobileNavBadges();}
+let masteryRenderSig='';
+function renderMastery(){const m=state.mastery||cleanMastery();const sig=JSON.stringify([m.runs,m.xp.map(Math.floor),m.skills,!!activeTrial]);if(sig===masteryRenderSig)return;masteryRenderSig=sig;const total=defs.reduce((n,_,i)=>n+masteryLv(i),0);$('mastery-list').innerHTML=activeTrial?'試練中は無効':!m.runs?'初回転生で解放': '<p>総合熟練度 Lv.'+total+' · 資金 ×'+moneyLog(total*Math.log10(1.05))+'</p>'+defs.map((d,i)=>{const l=masteryLv(i),a=masteryThreshold(l),b=masteryThreshold(l+1),v=m.xp[i],pct=l===50?100:Math.min(100,100*(v-a)/(b-a));return '<div class="achievement-item"><div class="between"><b style="color:'+d[1]+'">'+d[0]+'</b><strong>Lv.'+l+' / 50</strong></div><div class="eff-track"><div style="width:'+pct+'%;background:'+d[1]+'"></div></div><small>EXP '+(l===50?'MAX':Math.floor(v-a)+' / '+(b-a))+' · 周期 ×'+masterySpeed(i).toFixed(3)+' · 費用 ×'+masteryCost(i).toFixed(3)+' · 加算 +'+2*l+'%</small></div>';}).join('');$('skill-list').innerHTML=activeTrial?'試練中は無効':m.runs<5?'今回の昇華周期で転生5回すると解放（'+m.runs+'/5）':'<p>残り '+skillPoints()+' SP · 転生1回につき1 SP</p>'+skillDefs.map(([id,n,cap,d])=>'<div class="achievement-item"><div class="between"><b>'+n+'</b><strong>Lv.'+skillLv(id)+' / '+cap+'</strong></div><small>'+d+' / Lv</small><button data-skill="'+id+'" '+(skillPoints()<1||skillLv(id)>=cap?'disabled':'')+'>強化（1 SP）</button></div>').join('');}
 function fresh(){
   return {
-    research:{owned:[],lastTrial:'',seen:'',adaptive:false,autoDraw:false,rarity:'all',presets:[null,null]},achievements:Object.fromEntries(achievementDefs.map(d=>[d[0],0])),rebirthStats:cleanRebirthStats(),cycleVersion:5,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
+    mastery:cleanMastery(),research:{owned:[],lastTrial:'',seen:'',adaptive:false,autoDraw:false,rarity:'all',presets:[null,null]},achievements:Object.fromEntries(achievementDefs.map(d=>[d[0],0])),rebirthStats:cleanRebirthStats(),cycleVersion:5,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
     totalPoints:0,growthLevel:0,speedLevel:0,rankBoostLevel:0,
     rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},autoAscSpendUnlocked:false,
     unlockedMilestones:[],unlockedAutoStages:[],autoNotice:cleanAutoNotice(),stageHistory:defaultStageHistory(),stageReachedFlags:defaultStageReachedFlags(),
@@ -567,7 +604,6 @@ function parseSaveData(rawInput){
         rebirthTargetPoints: targetPts,
         autoAscend: Boolean(rawAuto.autoAscend),
         pauseRebirthForAscend: rawAuto.pauseRebirthForAscend!==false,
-        ascendTargetShards: Number.isSafeInteger(rawAuto.ascendTargetShards)&&rawAuto.ascendTargetShards>=1 ? rawAuto.ascendTargetShards : 10,
         autoAscSpend: Boolean(rawAuto.autoAscSpend),
         ascSpendStrategy: ['balanced','exp','rank','cap','point','chrono','promo'].includes(rawAuto.ascSpendStrategy) ? rawAuto.ascSpendStrategy : 'balanced',
         autoRebirthDelayMs: Number.isFinite(Number(rawAuto.autoRebirthDelayMs)) && Number(rawAuto.autoRebirthDelayMs) >= 0 ? Math.floor(Number(rawAuto.autoRebirthDelayMs)) : 0,
@@ -617,6 +653,7 @@ function parseSaveData(rawInput){
       data.trialProgress=cloneTrialProgress(data.trialProgress);
       data.achievements=normalizeAchievements(data);
       data.research=cleanResearch(data);
+      data.mastery=cleanMastery(data.mastery??{runs:data.ascensionCount===0?data.rebirthCount:0});
       data.cycleVersion=5;
       return data;
     }
@@ -638,11 +675,26 @@ function load(){
 let state=load(), wallTime=Date.now(), purchaseMode="1", lastDrawItems=[];
 const modeButtons=Array.from(document.querySelectorAll("[data-mode]"));
 const panelButtons=Array.from(document.querySelectorAll("[data-panel]"));
+let ascSubtab='main';
+const ascMobileLayout=window.matchMedia('(max-width:600px) and (orientation:portrait)');
+function setAscSubtab(tab){
+  ascSubtab=tab==='research'?'research':'main';
+  for(const name of ['main','research']){
+    $('asc-pane-'+name).hidden=name!==ascSubtab;
+    $('asc-tab-'+name).setAttribute('aria-pressed',String(name===ascSubtab));
+  }
+  renderMobileNavBadges();
+}
+for(const n of ['main','mastery','skills'])$('reb-tab-'+n).onclick=()=>setRebSubtab(n);
+$('skill-list').onclick=e=>{const b=e.target.closest('[data-skill]');if(b){sync();if(buySkill(b.dataset.skill)){save();render();}}};
+$('asc-tab-main').onclick=()=>setAscSubtab('main');
+$('asc-tab-research').onclick=()=>setAscSubtab('research');
 panelButtons.forEach(button=>{
   button.onclick=()=>{
     $('game').dataset.mobilePanel=button.dataset.panel;
     panelButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
-    if(button.dataset.panel==='auto'){if(markAutoNoticeSeen(state))save();renderMobileNavBadges();}
+    if(button.dataset.panel==='auto'&&markAutoNoticeSeen(state))save();
+    renderMobileNavBadges();
     if(typeof playSe==='function') playSe('click');
   };
 });
@@ -654,13 +706,13 @@ const payoutExponent=()=>ascBonuses(state).expMul+milestoneBonuses(state).expBon
 const payoutLog=()=>state.bars.reduce((sum,bar)=>sum+factorLog(bar),0)*payoutExponent();
 const combinedSpeedMul=()=>milestoneBonuses(state).speedMul*medalBonuses(state).speedMul*ascBonuses(state).speedMul*trialBonuses(state).speedMul;
 const combinedIncLog=()=>Math.log10(milestoneBonuses(state).incMul)+medalBonuses(state).incLog+Math.log10(ascBonuses(state).growthMul)+trialBonuses(state).incLog;
-const combinedFundsLog=()=>medalBonuses(state).fundsLog+achievementFundsLog();
+const combinedFundsLog=()=>medalBonuses(state).fundsLog+achievementFundsLog()+masteryFunds();
 const getSpeedCap=()=>speedCap+ascBonuses(state).extraSpeedCap;
 const getRankBoostCap=()=>rankBoostCap+ascBonuses(state).extraRankCap;
-const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul(),state);
+const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul()*masterySpeed(i),state);
 const rankMultiplier=()=>(baseRankMultiplier+state.rankBoostLevel*0.05+medalBonuses(state).rankBonus)*(getActiveTrialDef()?.rankBoostMul||1);
 const growthMultiplierLog=()=>0.5*Math.log10(1+state.growthLevel);
-const incrementLog=bar=>growthMultiplierLog()+combinedIncLog()+bar.rank*Math.log10(rankMultiplier());
+const incrementLog=bar=>growthMultiplierLog()+combinedIncLog()+bar.rank*Math.log10(rankMultiplier())+Math.log10(1+.02*masteryLv(state.bars.indexOf(bar)));
 const canPromote=bar=>!getActiveTrialDef()?.noPromotion&&bar.due!==null&&bar.level===maxLevel&&bar.rank<getMaxRank();
 const spentPoints=()=>upgradeCostRange(0,state.growthLevel,5)+upgradeCostRange(0,state.speedLevel,3)+upgradeCostRange(0,state.rankBoostLevel,3);
 const points=()=>state.totalPoints-spentPoints();
@@ -670,7 +722,7 @@ const baseRebirthReward=()=>{
   const scaledGain=Math.floor(logVal/5)+Math.floor((logVal**1.35)/25);
   return 1+scaledGain+milestoneBonuses(state).rebirthBonus+medalBonuses(state).rebirthBonus;
 };
-const rebirthReward=()=>Math.max(1,safeCurrency(baseRebirthReward()*autoRebirthMultiplier(state)*ascBonuses(state).pointMul*trialBonuses(state).pointMul*collectionBonuses(state).pointMul*debugValue('rebirthRewardMultiplier')));
+const rebirthReward=()=>Math.max(1,safeCurrency(baseRebirthReward()*autoRebirthMultiplier(state)*ascBonuses(state).pointMul*trialBonuses(state).pointMul*collectionBonuses(state).pointMul*debugValue('rebirthRewardMultiplier')*(1+.05*skillLv('rainbow'))));
 
 function showToast(title,sub){
   const area=$('toast-area');
@@ -708,9 +760,11 @@ function rebirth(){
   const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,autoAscSpendUnlocked,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
   const stats=recordRebirthStats(state,reward);
   const nextRebirthCount=(rebirthCount||0)+1;
+  const mastery=cleanMastery(state.mastery);mastery.runs++;
   state={
     ...fresh(),
     achievements:achievementRecord,
+    mastery,
     research:cleanResearch(state),
     rebirthStats:stats,
     totalPoints:safeCurrency(totalPoints+reward),
@@ -734,6 +788,7 @@ function rebirth(){
   };
   state.bars[0].due=period(0);
   researchStartBars();
+  for(let i=0;i<10;i++)masteryAdd(i,50);masteryStart();
   evaluateMilestones(true);
   updateAchievements(true,oldAchievementCount);
   return reward;
@@ -860,8 +915,8 @@ function quote(i,mode=purchaseMode,allowPromote=true){
   const endLimit=allowPromote&&!getActiveTrialDef()?.noPromotion?getMaxRank()*rankStride+maxLevel:bar.rank*rankStride+maxLevel;
   let hi=Math.min(endLimit-start,mode==='max'?Infinity:Number(mode));
   if(!Number.isSafeInteger(hi)||hi<=0) return empty;
-  const rankExp=ascBonuses(state).rankCostExp+(getActiveTrialDef()?.rankCostAdd||0);
-  const discountLog=Math.log10(medalBonuses(state).costDisc*(researchHas('g3')?.9:1));
+  const rankExp=ascBonuses(state).rankCostExp+(getActiveTrialDef()?.rankCostAdd||0)-.1*skillLv('rank');
+  const discountLog=Math.log10(medalBonuses(state).costDisc*(researchHas('g3')?.9:1)*masteryCost(i));
   const cost=n=>barPurchaseCost(i,start,start+n,rankExp,discountLog);
   if(mode==='max'){
     let lo=0;
@@ -874,6 +929,7 @@ function quote(i,mode=purchaseMode,allowPromote=true){
   return {count:hi,costLog:cost(hi),rank,level,promotions,levels:hi-promotions};
 }
 function addCycles(bar,count,incLog=incrementLog(bar)){
+  masteryAdd(state.bars.indexOf(bar),count);
   bar.cycles=Math.min(valueLimit,bar.cycles+count);
   bar.stepsLog=addLogs(stepsLog(bar),Math.log10(count)+incLog);
   // Legacy fields remain finite; stepsLog is authoritative in version 5.
@@ -1018,7 +1074,7 @@ function upgrade(i,mode=purchaseMode,allowPromote=true){
   const fraction=Math.max(0,Math.min(1,(bar.due-state.time)/period(i)));
   updateAchievements();
   const oldAchievementCount=achievementCount(state.achievements);
-  achievementAdd('promotions',q.promotions);achievementAdd('levels',q.levels);
+  achievementAdd('promotions',q.promotions);achievementAdd('levels',q.levels);masteryAdd(i,q.promotions*100+q.levels*5);
   recordTrialPeak();state.fundsLog=subtractLogs(state.fundsLog,q.costLog);
   bar.rank=q.rank;
   bar.level=q.level;
@@ -1115,7 +1171,7 @@ function runAutomation(dtMs=0){
   }
   if(!activeTrial) updateRebirthEfficiency(dtMs);
   const prioritizeAscend = !activeTrial && ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && cfg.pauseRebirthForAscend;
-  const ascendReadyNow = !activeTrial && ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state) && ascensionShardReward(state)>=Math.max(1,Number(cfg.ascendTargetShards)||10);
+  const ascendReadyNow = !activeTrial && ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state);
   const canAutoRebirth = !prioritizeAscend && !ascendReadyNow && autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth();
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
   const rebirthMet = canAutoRebirth && rebirthCondition(cfg);
@@ -1133,8 +1189,7 @@ function runAutomation(dtMs=0){
     timers.rebirthReadyMs = 0;
   }
   const canAutoAscend = ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state);
-  const targetShards = Math.max(1, Number(cfg.ascendTargetShards) || 10);
-  const ascendMet = canAutoAscend && ascensionShardReward(state) >= targetShards;
+  const ascendMet = canAutoAscend;
   if(ascendMet){
     timers.ascendReadyMs = (timers.ascendReadyMs || 0) + Math.max(0, dtMs);
     const delayMs = Math.max(0, Number(cfg.autoAscendDelayMs) || 0);
@@ -1291,7 +1346,6 @@ function renderAutomation(){
     : '覚醒段階 ' + unlockedCnt + ' / ' + autoStages.length + ' 解放中！解放段階に応じて転生時の獲得ポイントに +' + bonusPct + '% のボーナスが乗ります。';
 
   const targetPts = Math.max(1, Number(cfg.rebirthTargetPoints) || 1);
-  const targetShards = Math.max(1, Number(cfg.ascendTargetShards) || 10);
   const rebirthDelayMs = Math.max(0, Number(cfg.autoRebirthDelayMs) || 0);
   const ascendDelayMs = Math.max(0, Number(cfg.autoAscendDelayMs) || 0);
   const autoAscUnlocked = ascBonuses(state).autoAscendUnlocked;
@@ -1299,7 +1353,7 @@ function renderAutomation(){
   const sig = JSON.stringify([
     autoStages.map(st => st.checkUnlock(state)),
     cfg.autoBar, cfg.autoPromote, cfg.autoPoints, cfg.pointStrategy, cfg.autoRebirth, targetPts, rebirthDelayMs, normalizeRebirthConfig(cfg),
-    autoAscUnlocked, cfg.autoAscend, cfg.pauseRebirthForAscend, targetShards, ascendDelayMs,
+    autoAscUnlocked, cfg.autoAscend, cfg.pauseRebirthForAscend, ascendDelayMs,
     autoAscSpendUnlocked, cfg.autoAscSpend, cfg.ascSpendStrategy, autoNoticePending(state,'ack')
   ]);
   if(sig === lastAutoSig) return;
@@ -1341,13 +1395,12 @@ function renderAutomation(){
   const ascControlHtml = autoAscUnlocked
     ? '<button type="button" class="auto-toggle" data-auto-key="autoAscend" aria-pressed="' + ascOn + '">' + (ascOn ? '自動昇華 ON' : '自動昇華 OFF') + '</button>' +
       '<button type="button" class="auto-toggle" data-auto-key="pauseRebirthForAscend" aria-pressed="' + Boolean(cfg.pauseRebirthForAscend) + '">昇華優先 ' + (cfg.pauseRebirthForAscend?'ON':'OFF') + '</button>' +
-      '<label class="auto-target-wrap">獲得 <input type="number" class="auto-num-input" data-auto-num="ascendTargetShards" min="1" step="1" value="' + targetShards + '" aria-label="自動昇華の目標結晶"> 結晶以上で</label>' +
       '<label class="auto-target-wrap"><input type="number" class="auto-num-input" data-auto-num="autoAscendDelayMs" min="0" step="50" value="' + ascendDelayMs + '" aria-label="自動昇華の待機ミリ秒"> ms待機して昇華</label>'
     : '<span class="auto-lock-tag">解放条件：昇華強化「⑤ クロノ・オーバードライブ」Lv.3</span>';
 
   const ascCardHtml = '<div class="auto-item' + (autoAscUnlocked ? ' unlocked' : '') + '">' +
     '<div class="auto-top"><span class="auto-name">⑤ 自動昇華' + autoNewHtml('autoAscend') + '</span><span class="bonus-chip">昇華炉心</span></div>' +
-    '<div class="auto-desc">昇華可能かつ指定した目標結晶数以上に達すると、自動で虹彩昇華を実行します。</div>' +
+    '<div class="auto-desc">資金e+100到達後、指定した待機時間で自動昇華します。結晶数は資金に依存しません。</div>' +
     '<div class="auto-controls">' + ascControlHtml + '</div>' +
   '</div>';
 
@@ -1496,6 +1549,7 @@ $('history-tabs').addEventListener('click', e => {
 });
 
 let lastAscSig = '';
+let lastShardBreakdownHtml = null;
 function renderAscension(){
   const card = $('ascension-card');
   if(!card) return;
@@ -1512,6 +1566,12 @@ function renderAscension(){
     ? '資金 e+100 以上で昇華可能（次段階目標 e+2000）。指数共鳴：×' + ab.expMul.toFixed(2) + ' ／ 昇格費用指数：10^' + ab.rankCostExp.toFixed(1) + ' ／ 昇格周期倍率：×' + ab.promoMul.toFixed(1)
     : '資金 e+100 到達で解放。昇華すると資金・バー・虹ポイントをリセットし、上位資源「昇華結晶」を獲得して指数共鳴や上限突破を研究できます。';
 
+  const breakdown = $('asc-reward-breakdown');
+  if(breakdown){
+    const preview=ascensionShardBreakdown(activeTrial?trialSnapshot.state:state);
+    const html=unlocked&&!activeTrial?'<h3>次回昇華の獲得結晶：+'+preview.total+'</h3><p class="label">資金は昇華条件のみ（e+100）。追加報酬は達成状況による固定加算。'+(activeTrial?'試練中は昇華不可。':'')+'</p>'+preview.rows.map(([name,value,detail])=>'<div class="shard-reward-row"><span>'+name+'<small>'+detail+'</small></span><strong>+'+value+'</strong></div>').join(''):'';
+    if(html!==lastShardBreakdownHtml){breakdown.innerHTML=html;lastShardBreakdownHtml=html;}
+  }
   const btn = $('ascend-btn');
   btn.disabled = !canAsc;
   btn.textContent = !unlocked
@@ -1634,15 +1694,16 @@ function isAutoActionReady(){
   const cfg = state.autoSettings || defaultAutoSettings();
   const rebirthReady = autoStages[3].checkUnlock(state) && cfg.autoRebirth && canRebirth() &&
     rebirthCondition(cfg);
-  const ascendReady = ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state) &&
-    ascensionShardReward(state) >= Math.max(1, Number(cfg.ascendTargetShards) || 10);
+  const ascendReady = ascBonuses(state).autoAscendUnlocked && cfg.autoAscend && canAscend(state);
   return rebirthReady || ascendReady;
 }
 function renderMobileNavBadges(){
   if($('game').dataset.mobilePanel==='auto'&&markAutoNoticeSeen(state))save();
   const researchSig=researchChoices().join(',');
-  if(!activeTrial&&$('game').dataset.mobilePanel==='research'&&state.research&&state.research.seen!==researchSig){state.research.seen=researchSig;save();}
+  if(!activeTrial&&ascSubtab==='research'&&(!ascMobileLayout.matches||$('game').dataset.mobilePanel==='ascend')&&state.research&&state.research.seen!==researchSig){state.research.seen=researchSig;save();}
   const newResearch=!activeTrial&&researchSig!==''&&state.research?.seen!==researchSig;
+  $('asc-tab-research').classList.toggle('has-auto-new',newResearch);
+  const m=state.mastery;const ms=m?.runs>=5?'skills':m?.runs?'mastery':'';if(!activeTrial&&ms&&rebSubtab===ms&&(!ascMobileLayout.matches||$('game').dataset.mobilePanel==='points')&&m.seen!==ms){m.seen=ms;save();}const newMastery=!activeTrial&&!!ms&&m.seen!==ms;$('reb-tab-mastery').classList.toggle('has-auto-new',newMastery&&ms==='mastery');$('reb-tab-skills').classList.toggle('has-auto-new',newMastery&&ms==='skills');
   const newAuto=autoNoticePending(state,'seen').length>0;
   const readyMap = {
     ascend: canAscend(state),
@@ -1653,12 +1714,12 @@ function renderMobileNavBadges(){
   panelButtons.forEach(btn => {
     const isReady = Boolean(readyMap[btn.dataset.panel]);
     btn.classList.toggle('is-ready', isReady);
-    btn.classList.toggle('has-auto-new',(btn.dataset.panel==='auto'&&newAuto)||(btn.dataset.panel==='research'&&newResearch));
+    btn.classList.toggle('has-auto-new',(btn.dataset.panel==='auto'&&newAuto)||(btn.dataset.panel==='ascend'&&newResearch)||(btn.dataset.panel==='points'&&newMastery));
   });
 }
 
 function render(){
-  updateAchievements();renderAchievements();renderResearch();
+  updateAchievements();renderAchievements();renderResearch();renderMastery();
   renderRoadmap();
   renderAscension();
   renderAutomation();
