@@ -11,11 +11,13 @@ const gameSpeed=1.3;
 const maxLevel=60;
 const levelSpeedFactor=0.94;
 const levelCostGrowth=1.22;
-const promotionPeriodMultiplier=45;
-const minPromotionPeriodMultiplier=35;
+const promotionPeriodMultiplier=4;
+const promotionRelaxStep=0.2;
+const baseRankMultiplier=3;
+const minPromotionPeriodMultiplier=2;
 function getPromoMultiplier(s=state){
   const lv=(s&&s.ascUpgrades&&s.ascUpgrades.promoRelax)||0;
-  return Math.max(minPromotionPeriodMultiplier,promotionPeriodMultiplier-lv);
+  return Math.max(minPromotionPeriodMultiplier,promotionPeriodMultiplier-lv*promotionRelaxStep);
 }
 function getRankPeriod(s=state){
   return (levelSpeedFactor**maxLevel)*getPromoMultiplier(s);
@@ -28,7 +30,10 @@ const valueLimit=Number.MAX_VALUE;
 const minPeriod=1e-200;
 const maxCurrency=Number.MAX_SAFE_INTEGER;
 const safeCurrency=n=>Math.min(maxCurrency,Math.max(0,Math.floor(n)));
-const rankCostExponent=14;
+const rankCostExponent=8;
+const rankCostExponentMin=4;
+const rankCostCompressStep=0.2;
+const getRankCostExponent=lv=>Math.max(rankCostExponentMin,rankCostExponent-lv*rankCostCompressStep);
 const zeroLog=-Infinity;
 function addLogs(a,b){
   if(a===zeroLog||b===zeroLog) return Math.max(a,b);
@@ -289,11 +294,11 @@ const ascensionUpgrades = [
   {
     id: 'rankCompress',
     name: '② 昇格コスト圧縮',
-    desc: '昇格1回ごとの費用上昇（初期 10^14倍）を大幅に緩和し、さらなる昇格へ到達可能にします。',
-    maxLv: 18,
+    desc: '昇格1回ごとの費用上昇（初期 10^8倍）を大幅に緩和し、さらなる昇格へ到達可能にします。',
+    maxLv: 20,
     baseCost: 3,
     costMul: 1.85,
-    effectText: lv => '昇格費用指数 10^' + Math.max(5.0, 14 - lv * 0.5).toFixed(1)
+    effectText: lv => '昇格費用指数 10^' + getRankCostExponent(lv).toFixed(1)
   },
   {
     id: 'capBreaker',
@@ -325,11 +330,11 @@ const ascensionUpgrades = [
   {
     id: 'promoRelax',
     name: '⑥ 昇格周期緩和',
-    desc: '昇格時の周期倍率（初期 45倍）を1ごとに引き下げ、昇格時の跳ね上がりと周回速度低下を抑えます（下限 35倍）。',
+    desc: '昇格時の周期倍率（初期 4倍）を研究Lvごとに0.2ずつ引き下げ、昇格時の跳ね上がりと周回速度低下を抑えます（下限 2倍）。',
     maxLv: 10,
     baseCost: 8,
     costMul: 1.75,
-    effectText: lv => '昇格周期倍率 ×' + Math.max(minPromotionPeriodMultiplier, promotionPeriodMultiplier - lv) + (lv >= 10 ? '（下限到達）' : '')
+    effectText: lv => '昇格周期倍率 ×' + getPromoMultiplier({ascUpgrades:{promoRelax:lv}}).toFixed(1) + (lv >= 10 ? '（下限到達）' : '')
   }
 ];
 function ascUpgradeCost(up, lv){
@@ -354,17 +359,16 @@ function ascBonuses(s=state){
   const lvCap = u.capBreaker || 0;
   const lvPt = u.pointAmp || 0;
   const lvChr = u.chronoCore || 0;
-  const lvPromo = u.promoRelax || 0;
   return {
     expMul: 1 + lvExp * 0.05,
-    rankCostExp: Math.max(5.0, 14 - lvComp * 0.5),
+    rankCostExp: getRankCostExponent(lvComp),
     extraSpeedCap: lvCap * 2,
     extraRankCap: lvCap * 5,
     growthMul: 1 + lvCap * 0.6,
     pointMul: 1.75 ** lvPt,
     speedMul: 0.75 ** lvChr,
     autoAscendUnlocked: lvChr >= 3,
-    promoMul: Math.max(minPromotionPeriodMultiplier, promotionPeriodMultiplier - lvPromo)
+    promoMul: getPromoMultiplier(s)
   };
 }
 function isAutoStageUnlocked(s, id){
@@ -618,7 +622,7 @@ const combinedFundsLog=()=>medalBonuses(state).fundsLog;
 const getSpeedCap=()=>speedCap+ascBonuses(state).extraSpeedCap;
 const getRankBoostCap=()=>rankBoostCap+ascBonuses(state).extraRankCap;
 const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul(),state);
-const rankMultiplier=()=>(2+state.rankBoostLevel*0.5+medalBonuses(state).rankBonus)*(getActiveTrialDef()?.rankBoostMul||1);
+const rankMultiplier=()=>(baseRankMultiplier+state.rankBoostLevel*0.5+medalBonuses(state).rankBonus)*(getActiveTrialDef()?.rankBoostMul||1);
 const incrementLog=bar=>Math.log10(1+state.growthLevel)+combinedIncLog()+bar.rank*Math.log10(rankMultiplier());
 const canPromote=bar=>bar.due!==null&&bar.level===maxLevel&&bar.rank<getMaxRank();
 const spentPoints=()=>upgradeCostRange(0,state.growthLevel,5)+upgradeCostRange(0,state.speedLevel,3)+upgradeCostRange(0,state.rankBoostLevel,3);
@@ -1442,7 +1446,7 @@ function renderAscension(){
 
   $('asc-shards').textContent = amount(shards) + ' 結晶' + (count > 0 ? ' (昇華 ' + count + '回)' : '');
   $('asc-info').textContent = unlocked
-    ? '資金 e+100 以上で昇華可能（次段階目標 e+2000）。指数共鳴：×' + ab.expMul.toFixed(2) + ' ／ 昇格費用指数：10^' + ab.rankCostExp.toFixed(1) + ' ／ 昇格周期倍率：×' + ab.promoMul
+    ? '資金 e+100 以上で昇華可能（次段階目標 e+2000）。指数共鳴：×' + ab.expMul.toFixed(2) + ' ／ 昇格費用指数：10^' + ab.rankCostExp.toFixed(1) + ' ／ 昇格周期倍率：×' + ab.promoMul.toFixed(1)
     : '資金 e+100 到達で解放。昇華すると資金・バー・虹ポイントをリセットし、上位資源「昇華結晶」を獲得して指数共鳴や上限突破を研究できます。';
 
   const btn = $('ascend-btn');

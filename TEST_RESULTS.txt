@@ -29,4 +29,7 @@ PASS auto both buys multiple ranks in one call
 PASS auto level only stops at 60 
 PASS auto promotion only ignores manual mode 
 PASS insufficient funds leaves state intact 
-31/31 passed
+PASS B base promotion balance 
+PASS B recovery after five levels 
+PASS B cost and research values 
+34/34 passed
