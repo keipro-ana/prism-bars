@@ -147,9 +147,10 @@ function recordTrialPeak(){if(activeTrial)activeTrial.peak=Math.max(activeTrial.
 function startPrismTrial(id){
  if(activeTrial||!(state.ascensionCount>0))return false;
  const tr=prismTrials.find(t=>t.id===id);if(!tr)return false;
+ updateAchievements();
  const prev=state;trialSnapshot={state:JSON.parse(JSON.stringify(prev)),wallTime};
  activeTrial={id,name:tr.name,duration:tr.duration,remaining:tr.duration,disableAuto:tr.disableAuto,peak:zeroLog};
- state={...fresh(),ascensionUnlocked:true,ascensionCount:prev.ascensionCount,ascUpgrades:tr.seal?{}:{...prev.ascUpgrades},unlockedMilestones:tr.seal?[]:[...prev.unlockedMilestones],unlockedAutoStages:[...prev.unlockedAutoStages],medalCounts:tr.seal?{}:{...prev.medalCounts},autoSettings:{...defaultAutoSettings(),...prev.autoSettings},trialProgress:tr.seal?defaultTrialProgress():cloneTrialProgress(prev.trialProgress)};
+ state={...fresh(),achievements:tr.seal?{}:{...prev.achievements},ascensionUnlocked:true,ascensionCount:prev.ascensionCount,ascUpgrades:tr.seal?{}:{...prev.ascUpgrades},unlockedMilestones:tr.seal?[]:[...prev.unlockedMilestones],unlockedAutoStages:[...prev.unlockedAutoStages],medalCounts:tr.seal?{}:{...prev.medalCounts},autoSettings:{...defaultAutoSettings(),...prev.autoSettings},trialProgress:tr.seal?defaultTrialProgress():cloneTrialProgress(prev.trialProgress)};
  state.bars[0].due=period(0);wallTime=Date.now();trialSnapshot.wallTime=wallTime;save();return true;
 }
 function finishPrismTrial(aborted=false){
@@ -158,7 +159,7 @@ function finishPrismTrial(aborted=false){
  const restored=trialSnapshot.state;trialSnapshot=null;activeTrial=null;
  restored.trialProgress=cloneTrialProgress(restored.trialProgress);const tp=restored.trialProgress,prev=tp.bestLevels[tr.id];
  if(!aborted){tp.bestLevels[tr.id]=Math.max(prev,achieved);if(Number.isFinite(peak))tp.bestPeaks[tr.id]=Math.max(tp.bestPeaks[tr.id]??zeroLog,peak);}
- restored.fundsLog=restored.fundsLog===null?zeroLog:restored.fundsLog;state=restored;lastDrawItems=[];wallTime=Date.now();save();
+ restored.fundsLog=restored.fundsLog===null?zeroLog:restored.fundsLog;state=restored;updateAchievements();lastDrawItems=[];wallTime=Date.now();save();
  const msg=aborted?'試練を中断しました（報酬なし）。':tr.name+'：今回 Lv.'+achieved+' / 最高 Lv.'+tp.bestLevels[tr.id]+'（新規 +'+(tp.bestLevels[tr.id]-prev)+' Lv）';
  if(!aborted&&tp.bestLevels[tr.id]>prev)playSe('milestone');
  $('bulk-result').textContent=msg;showToast('試練結果',msg);return msg;
@@ -334,9 +335,52 @@ let lastEfficiencyHistorySig='';
 function renderRebirthEfficiency(){const el=$('eff-current');if(!el)return;const st=state.rebirthStats??=cleanRebirthStats(),h=st.history,rate=currentEfficiency(),avg=h.length?h.reduce((a,x)=>a+x.points,0)/h.reduce((a,x)=>a+x.sec,0):0,prev=h.at(-1),fmt=n=>Number.isFinite(n)?n.toLocaleString('ja-JP',{maximumFractionDigits:3}):'--';
  el.textContent=activeTrial?'試練中は集計対象外':formatDuration(state.runTime)+' / '+(canRebirth()?rebirthReward():0)+' pt';$('eff-rate').textContent=fmt(rate)+' pt/s';$('eff-peak').textContent=fmt(st.peak)+' pt/s';$('eff-average').textContent=fmt(avg)+' pt/s';$('eff-best').textContent=fmt(st.best)+' pt/s';$('eff-prev').textContent=prev?fmt(prev.points/prev.sec)+' pt/s（'+(rate>=prev.points/prev.sec?'+':'')+fmt((rate/(prev.points/prev.sec)-1)*100)+'%）':'--';
  const sig=JSON.stringify(h);if(sig===lastEfficiencyHistorySig)return;lastEfficiencyHistorySig=sig;const max=Math.max(1,...h.map(x=>x.points/x.sec));$('eff-history').innerHTML=h.map((x,i)=>'<div class="eff-history-row"><span>'+ (i+1)+'</span><div class="eff-track"><div style="width:'+100*x.points/x.sec/max+'%"></div></div><span>'+fmt(x.points/x.sec)+' pt/s · '+fmt(x.sec)+'秒 · '+x.points+'pt</span></div>').join('')||'転生履歴なし';}
+// Lifetime achievements: thresholds are expressed in their native units.
+const achievementRewardLog=Math.log10(1.05);
+const achievementSeries=(first,cap)=>{const out=[];for(let scale=1;scale<=cap/first;scale*=10){for(const m of [1,2.5,5]){const n=Math.round(first*scale*m);if(n<=cap&&n>0&&!out.includes(n))out.push(n);}}if(out.at(-1)!==cap)out.push(cap);return out;};
+const achievementDefs=[
+ ['funds','富の探求者','過去最高資金指数', [6,10,18,25,50,100,250,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000]],
+ ['rebirths','輪廻を巡る者','累計転生回数',achievementSeries(10,1000000)],
+ ['points','虹の継承者','累計獲得虹ポイント',achievementSeries(10,1e12)],
+ ['ascensions','虹彩の錬金術師','累計虹彩昇華回数',achievementSeries(1,100000)],
+ ['shards','結晶の収集家','累計獲得昇華結晶',achievementSeries(1,1e12)],
+ ['promotions','昇格の達人','累計昇格回数',achievementSeries(10,1e9)],
+ ['rank','限界突破','バーの最高昇格回数',[1,2,5,10,25,50,100,250,500,1000,2500,5000,10000]],
+ ['levels','強化の達人','累計バー強化回数',achievementSeries(100,1e12)],
+ ['medals','幻想郷の収集家','累計メダル獲得数',achievementSeries(10,1e9)],
+ ['types','幻想郷の住人','メダル獲得種類数',[1,3,5,10,15,20,25,27]],
+ ['ur','虹色の宝物','URメダル獲得数',achievementSeries(1,1e8)],
+ ['collections','コレクター','コレクション達成段階数',[1,3,5,10,15,20,25,30,35,40,45,48]],
+ ['trials','試練の征服者','試練合計達成Lv',[1,5,10,25,50,100,150,200,300,400,500,600]],
+ ['seconds','時間の旅人','累計進行時間（オフライン含む）',[600,1800,3600,10800,36000,90000,180000,360000,900000,1800000,3600000]],
+ ['efficiency','効率化の極致','過去最高転生効率（pt/s）',[.1,.25,.5,1,2.5,5,10,25,50,100,250,500,1000,2500,5000,10000,1e5,1e6,1e9,1e12]]
+];
+function achievementValue(n){return Number.isFinite(n)&&n>=0?Math.min(n,Number.MAX_SAFE_INTEGER):0;}
+function achievementLevel(def,value){let lo=0,hi=def[3].length;while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(value>=def[3][mid-1])lo=mid;else hi=mid-1;}return lo;}
+function achievementCount(a){return achievementDefs.reduce((n,d)=>n+achievementLevel(d,achievementValue(a?.[d[0]])),0);}
+function normalizeAchievements(s,raw=s.achievements){
+ const a=Object.fromEntries(achievementDefs.map(d=>[d[0],achievementValue(raw?.[d[0]])]));
+ const b=s.bars||[],counts=s.medalCounts||{},owned=s.unlockedMilestones||[],hist=s.stageHistory||{};
+ const max=(k,v)=>a[k]=Math.max(a[k],achievementValue(v));
+ max('funds',s.fundsLog);for(const id of owned){const m=/^funds_1e(\d+)$/.exec(id);if(m)max('funds',Number(m[1]));const p=/^all_promo_(\d+)$/.exec(id);if(p){max('rank',Number(p[1]));max('promotions',Number(p[1])*10);max('levels',Number(p[1])*600);}}
+ if(hist.funds_1e100?.length)max('funds',100);if(hist.funds_1e2000?.length)max('funds',2000);
+ if(owned.includes('promo_5'))max('promotions',5);
+ max('rebirths',s.rebirthCount);max('ascensions',s.ascensionCount);max('points',s.totalPoints);max('points',(s.rebirthStats?.history||[]).reduce((n,x)=>n+achievementValue(x.points),0));
+ max('shards',achievementValue(s.ascensionShards)+ascensionUpgrades.reduce((n,u)=>{for(let i=0;i<(s.ascUpgrades?.[u.id]||0);i++)n+=ascUpgradeCost(u,i);return n;},0));
+ max('rank',Math.max(0,...b.map(x=>x.rank||0)));max('promotions',b.reduce((n,x)=>n+(x.rank||0),0));max('levels',b.reduce((n,x)=>n+(x.rank||0)*60+(x.level||0),0));
+ max('medals',medals.reduce((n,m)=>n+achievementValue(counts[m.id]),0));max('types',medals.filter(m=>counts[m.id]>0).length);max('ur',medals.filter(m=>m.rarity==='UR').reduce((n,m)=>n+achievementValue(counts[m.id]),0));
+ max('collections',medalCollections.reduce((n,c)=>n+collectionLevel(c,s),0));max('trials',Object.values(s.trialProgress?.bestLevels||{}).reduce((n,v)=>n+achievementValue(v),0));max('seconds',s.runTime);max('efficiency',s.rebirthStats?.best);
+ return a;
+}
+function achievementAdd(k,n){if(!activeTrial){state.achievements??=normalizeAchievements(state);state.achievements[k]=achievementValue(state.achievements[k]+n);}}
+function updateAchievements(notify=true,old=achievementCount(state.achievements)){if(activeTrial)return;state.achievements=normalizeAchievements(state);const next=achievementCount(state.achievements);if(notify&&next>old){showToast('虹彩実績達成！','+'+(next-old)+' 段階 · 合計 '+next+' 段階');playSe('milestone');}}
+function achievementFundsLog(){return getActiveTrialDef()?.seal?0:achievementCount(state.achievements)*achievementRewardLog;}
+let lastAchievementSig='';
+function renderAchievements(){const el=$('achievement-list');if(!el)return;const a=activeTrial?trialSnapshot.state.achievements:state.achievements;const count=achievementCount(a);$('achievement-count').textContent=count+' / '+achievementDefs.reduce((n,d)=>n+d[3].length,0)+' 段階';$('achievement-bonus').textContent='獲得資金 ×'+moneyLog(count*achievementRewardLog)+(activeTrial?(getActiveTrialDef()?.seal?'（永続封印で無効）':'（試練中は記録更新なし）'):'');const sig=JSON.stringify({...a,seconds:Math.floor((a?.seconds||0)/60),funds:Math.floor((a?.funds||0)*100)/100});if(sig===lastAchievementSig)return;lastAchievementSig=sig;const fmt=(d,v)=>d[0]==='funds'?'e+'+v.toFixed(2):d[0]==='seconds'?amount(Math.floor(v/60))+' 分':v.toLocaleString('ja-JP',{maximumFractionDigits:3});el.innerHTML=achievementDefs.map(d=>{const v=achievementValue(a?.[d[0]]),lv=achievementLevel(d,v),next=d[3][lv],prev=d[3][lv-1]||0,pct=next===undefined?100:Math.max(0,Math.min(100,100*(v-prev)/(next-prev)));return '<div class="achievement-item"><div class="between"><b>'+d[1]+'</b><strong>Lv.'+lv+' / '+d[3].length+'</strong></div><small>'+d[2]+'</small><div class="eff-track"><div style="width:'+pct+'%"></div></div><div class="between"><small>'+fmt(d,v)+' / '+(next===undefined?'MAX':fmt(d,next))+'</small><small>'+(next===undefined?'全段階達成':'次の報酬 ×1.05')+'</small></div></div>';}).join('');}
+
 function fresh(){
   return {
-    rebirthStats:cleanRebirthStats(),cycleVersion:5,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
+    achievements:Object.fromEntries(achievementDefs.map(d=>[d[0],0])),rebirthStats:cleanRebirthStats(),cycleVersion:5,fundsLog:zeroLog,time:0,runTime:0,savedAt:Date.now(),
     totalPoints:0,growthLevel:0,speedLevel:0,rankBoostLevel:0,
     rebirthCount:0,ascensionUnlocked:false,ascensionCount:0,ascensionShards:0,ascUpgrades:{},autoAscSpendUnlocked:false,
     unlockedMilestones:[],unlockedAutoStages:[],stageHistory:defaultStageHistory(),stageReachedFlags:defaultStageReachedFlags(),
@@ -503,6 +547,7 @@ function parseSaveData(rawInput){
         }
       }
       data.trialProgress=cloneTrialProgress(data.trialProgress);
+      data.achievements=normalizeAchievements(data);
       data.cycleVersion=5;
       return data;
     }
@@ -539,7 +584,7 @@ const payoutExponent=()=>ascBonuses(state).expMul+milestoneBonuses(state).expBon
 const payoutLog=()=>state.bars.reduce((sum,bar)=>sum+factorLog(bar),0)*payoutExponent();
 const combinedSpeedMul=()=>milestoneBonuses(state).speedMul*medalBonuses(state).speedMul*ascBonuses(state).speedMul*trialBonuses(state).speedMul;
 const combinedIncLog=()=>Math.log10(milestoneBonuses(state).incMul)+medalBonuses(state).incLog+Math.log10(ascBonuses(state).growthMul)+trialBonuses(state).incLog;
-const combinedFundsLog=()=>medalBonuses(state).fundsLog;
+const combinedFundsLog=()=>medalBonuses(state).fundsLog+achievementFundsLog();
 const getSpeedCap=()=>speedCap+ascBonuses(state).extraSpeedCap;
 const getRankBoostCap=()=>rankBoostCap+ascBonuses(state).extraRankCap;
 const period=i=>barPeriod(i,state.bars[i].level,state.speedLevel,state.bars[i].rank,combinedSpeedMul(),state);
@@ -585,11 +630,16 @@ function cloneStageHistory(stageHistory){
 function rebirth(){
   if(!canRebirth()) return 0;
   const reward=rebirthReward();
+  updateAchievements();
+  const oldAchievementCount=achievementCount(state.achievements);
+  const achievementRecord={...state.achievements};
+  achievementRecord.points=achievementValue(achievementRecord.points+reward);
   const {totalPoints,growthLevel,speedLevel,rankBoostLevel,rebirthCount,ascensionUnlocked,ascensionCount,ascensionShards,ascUpgrades,autoAscSpendUnlocked,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
   const stats=recordRebirthStats(state,reward);
   const nextRebirthCount=(rebirthCount||0)+1;
   state={
     ...fresh(),
+    achievements:achievementRecord,
     rebirthStats:stats,
     totalPoints:safeCurrency(totalPoints+reward),
     growthLevel,speedLevel,rankBoostLevel,
@@ -611,14 +661,20 @@ function rebirth(){
   };
   state.bars[0].due=period(0);
   evaluateMilestones(true);
+  updateAchievements(true,oldAchievementCount);
   return reward;
 }
 function performAscension(){
   if(!canAscend(state)) return 0;
   const shards=ascensionShardReward(state);
+  updateAchievements();
+  const oldAchievementCount=achievementCount(state.achievements);
+  const achievementRecord={...state.achievements};
+  achievementRecord.shards=achievementValue(achievementRecord.shards+shards);
   const {rebirthCount,ascensionCount,ascensionShards,ascUpgrades,autoAscSpendUnlocked,unlockedMilestones,unlockedAutoStages,stageHistory,medalTickets,medalChargeSec,medalCounts,autoSettings,trialProgress}=state;
   state={
     ...fresh(),
+    achievements:achievementRecord,
     rebirthCount:rebirthCount||0,
     ascensionUnlocked:true,
     rebirthStats:{...cleanRebirthStats(state.rebirthStats),peak:0,below:0},
@@ -638,6 +694,7 @@ function performAscension(){
   };
   state.bars[0].due=period(0);
   evaluateMilestones(true);
+  updateAchievements(true,oldAchievementCount);
   return shards;
 }
 function buyAscUpgrade(id){
@@ -774,6 +831,8 @@ function recordStageMilestones(atRunTime){
 }
 function advance(seconds, countCharge=true){
   if(!Number.isFinite(seconds)||seconds<=0) return;
+  const oldAchievementSeconds=state.achievements?.seconds||0;
+  const oldAchievementCount=achievementCount(state.achievements);
   if(countCharge && seconds>0){
     tickMedalCharge(seconds,true);
   }
@@ -812,6 +871,7 @@ function advance(seconds, countCharge=true){
     }
     recordStageMilestones(state.runTime);
     evaluateMilestones(true);
+    if(!activeTrial){state.achievements.seconds=achievementValue(oldAchievementSeconds+seconds);updateAchievements(true,oldAchievementCount);}
     return;
   }
   let consumed=0, steps=0;
@@ -839,6 +899,7 @@ function advance(seconds, countCharge=true){
   for(const bar of state.bars) if(bar.due!==null) bar.due=Math.max(0,bar.due-seconds);
   recordStageMilestones(state.runTime);
   evaluateMilestones(true);
+  if(!activeTrial){state.achievements.seconds=achievementValue(oldAchievementSeconds+seconds);updateAchievements(true,oldAchievementCount);}
 }
 function sync(){
   if(debugMode){
@@ -879,6 +940,9 @@ function upgrade(i,mode=purchaseMode,allowPromote=true){
   const bar=state.bars[i], q=quote(i,mode,allowPromote);
   if(!q.count||state.fundsLog<q.costLog) return 0;
   const fraction=Math.max(0,Math.min(1,(bar.due-state.time)/period(i)));
+  updateAchievements();
+  const oldAchievementCount=achievementCount(state.achievements);
+  achievementAdd('promotions',q.promotions);achievementAdd('levels',q.levels);
   recordTrialPeak();state.fundsLog=subtractLogs(state.fundsLog,q.costLog);
   bar.rank=q.rank;
   bar.level=q.level;
@@ -889,6 +953,7 @@ function upgrade(i,mode=purchaseMode,allowPromote=true){
   }
   recordStageMilestones(state.runTime || 0);
   evaluateMilestones(true);
+  updateAchievements(true,oldAchievementCount);
   return q.count;
 }
 function applyBarPurchase(i,mode=purchaseMode,allowPromote=true){
@@ -1030,6 +1095,7 @@ function save(){
       localStorage.setItem(key, JSON.stringify(baseToSave));
       return;
     }
+    updateAchievements(false);
     state.savedAt=wallTime;
     localStorage.setItem(key,JSON.stringify(state));
   }catch{}
@@ -1510,6 +1576,7 @@ function renderMobileNavBadges(){
 }
 
 function render(){
+  updateAchievements();renderAchievements();
   renderRoadmap();
   renderAscension();
   renderAutomation();

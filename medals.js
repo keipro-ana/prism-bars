@@ -157,6 +157,7 @@ function drawMedals(times){
     state.medalCounts[m.id]=next;
     results.push({ medal:m, count:next, isNew:prev===0 });
   }
+  updateAchievements();
   lastDrawItems=results;
   const top=results.reduce((best,cur)=>rarityRank[cur.medal.rarity]>rarityRank[best.medal.rarity]?cur:best,results[0]);
   if(typeof playSe==='function'){

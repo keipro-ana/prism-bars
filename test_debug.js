@@ -24,6 +24,7 @@ const result=vm.runInContext(`(()=>{const out=[];function test(name,fn){try{if(!
  test('normal save untouched',()=>{save();return localStorage.getItem('prism-bars-v2')==='NORMAL_SENTINEL';});
  test('debug trial level editor',()=>{debugPreset('ascend');debugSetTrialLevel('manual_resonance',42);return state.trialProgress.bestLevels.manual_resonance===42&&state.trialProgress.bestPeaks.manual_resonance===trialTarget(prismTrials[0],42);});
  test('debug medal editor',()=>{debugPreset('fresh');debugSetMedals('all',5);return medals.every(m=>state.medalCounts[m.id]===5)&&medalCollections.every(c=>collectionLevel(c,state)===2);});
+ test('debug achievement record and checkpoint',()=>{debugPreset('fresh');debugSetAchievement('points',10000);debugSaveCheckpoint();debugPreset('fresh');debugRestoreCheckpoint();return state.achievements.points===10000;});
  return out;})()`,ctx);
 for(const [name,ok,err] of result)console.log(ok?'PASS':'FAIL',name,err||'');
 console.log(result.filter(t=>t[1]).length+'/'+result.length+' passed');if(result.some(t=>!t[1]))process.exitCode=1;

@@ -1121,3 +1121,6 @@ body[data-evo="8"] .hero::before {
 /* Unified rebirth settings */
 .rebirth-config{flex:0 0 100%;min-width:0;box-sizing:border-box;border-top:1px solid var(--line);padding-top:6px;font-size:.7rem;color:var(--text)}
 .rebirth-mode-label{display:grid;gap:4px}.rebirth-mode-label select{width:100%;min-width:0;box-sizing:border-box}.rebirth-config .eff-config label{min-width:0;flex-wrap:wrap}.rebirth-input-wrap{display:flex;align-items:center;gap:5px;margin-left:auto}.rebirth-input-wrap span{width:24px;text-align:left}.rebirth-config .eff-config input{width:90px;box-sizing:border-box;max-width:100%}
+
+.achievement-item{background:#172439;border:1px solid var(--line);border-radius:6px;padding:8px;margin:5px 0;overflow-wrap:anywhere}.achievement-item small{color:var(--muted);font-size:11px}.achievement-item strong{color:#d2a7ff}.achievement-item .eff-track{margin:6px 0}.achievements-card #achievement-bonus{color:#84e3a0}
+@media (max-width:600px) and (orientation:portrait){.mobile-nav{grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}.mobile-nav button{min-width:0;padding-inline:1px;font-size:clamp(10px,2.8vw,13px)}main:not([data-mobile-panel="achievements"]) .achievements-card{display:none}main[data-mobile-panel="achievements"] .bars-card,main[data-mobile-panel="achievements"] .side-stack>section:not(.achievements-card){display:none}}
