@@ -1,6 +1,6 @@
 'use strict';
 
-const soundKey = 'prism-bars-sound-v1';
+const soundKey = typeof location!=='undefined' && new URLSearchParams(location.search).get('debug')==='1' ? 'prism-bars-debug-sound-v1' : 'prism-bars-sound-v1';
 let audioCtx = null;
 let bgmTimer = null;
 let bgmStep = 0;

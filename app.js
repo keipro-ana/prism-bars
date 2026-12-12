@@ -6,14 +6,28 @@ const defs = [
   ['虹','#c3c7ff',145,671088640]
 ];
 
-const key='prism-bars-v2';
+const debugMode = typeof location!=='undefined' && new URLSearchParams(location.search).get('debug')==='1';
+const key=debugMode?'prism-bars-debug-v1':'prism-bars-v2';
+const debugDefaults={rankCostExponent:24,promotionPeriodMultiplier:4,baseRankMultiplier:3,levelSpeedFactor:0.94,levelCostGrowth:1.22,rebirthRewardMultiplier:1,speed:1};
+const debugLimits={rankCostExponent:[4,100],promotionPeriodMultiplier:[2,45],baseRankMultiplier:[1,20],levelSpeedFactor:[0.8,0.99],levelCostGrowth:[1.05,1.4],rebirthRewardMultiplier:[0.1,100],speed:[0,1000]};
+function validateDebugConfig(raw){
+  const result={};
+  for(const [k,v] of Object.entries(debugDefaults)){
+    const n=raw?.[k]; const [lo,hi]=debugLimits[k];
+    result[k]=typeof n==='number'&&Number.isFinite(n)&&n>=lo&&n<=hi?n:v;
+  }
+  return result;
+}
+let debugConfig={...debugDefaults};
+if(debugMode){try{debugConfig=validateDebugConfig(JSON.parse(localStorage.getItem(key+'-config')));}catch{}}
+const debugValue=k=>debugMode?debugConfig[k]:debugDefaults[k];
 const gameSpeed=1.3;
 const maxLevel=60;
-const levelSpeedFactor=0.94;
-const levelCostGrowth=1.22;
-const promotionPeriodMultiplier=4;
+let levelSpeedFactor=debugValue('levelSpeedFactor');
+let levelCostGrowth=debugValue('levelCostGrowth');
+let promotionPeriodMultiplier=debugValue('promotionPeriodMultiplier');
 const promotionRelaxStep=0.2;
-const baseRankMultiplier=3;
+let baseRankMultiplier=debugValue('baseRankMultiplier');
 const minPromotionPeriodMultiplier=2;
 function getPromoMultiplier(s=state){
   const lv=(s&&s.ascUpgrades&&s.ascUpgrades.promoRelax)||0;
@@ -30,7 +44,7 @@ const valueLimit=Number.MAX_VALUE;
 const minPeriod=1e-200;
 const maxCurrency=Number.MAX_SAFE_INTEGER;
 const safeCurrency=n=>Math.min(maxCurrency,Math.max(0,Math.floor(n)));
-const rankCostExponent=24;
+let rankCostExponent=debugValue('rankCostExponent');
 const rankCostExponentMin=4;
 const rankCostCompressStep=0.2;
 const getRankCostExponent=lv=>Math.max(rankCostExponentMin,rankCostExponent-lv*rankCostCompressStep);
@@ -633,7 +647,7 @@ const baseRebirthReward=()=>{
   const scaledGain=Math.floor(logVal/5)+Math.floor((logVal**1.35)/25);
   return 1+scaledGain+milestoneBonuses(state).rebirthBonus+medalBonuses(state).rebirthBonus;
 };
-const rebirthReward=()=>Math.max(1,safeCurrency(baseRebirthReward()*autoRebirthMultiplier(state)*ascBonuses(state).pointMul));
+const rebirthReward=()=>Math.max(1,safeCurrency(baseRebirthReward()*autoRebirthMultiplier(state)*ascBonuses(state).pointMul*debugValue('rebirthRewardMultiplier')));
 
 function showToast(title,sub){
   const area=$('toast-area');
@@ -774,11 +788,12 @@ function spendPoint(kind){
 // Each level purchase or free promotion is one action. Full ranks use a
 // geometric sum in log space, avoiding loops over thousands of promotions.
 const rankStride=maxLevel+1;
-const levelCostPrefixes=defs.map(d=>{
+function buildLevelCostPrefixes(){return defs.map(d=>{
   const sums=[0];
   for(let lv=0;lv<maxLevel;lv++) sums.push(sums[lv]+Math.ceil(d[3]*levelCostGrowth**lv));
   return sums;
-});
+});}
+let levelCostPrefixes=buildLevelCostPrefixes();
 function barPurchaseCost(i,start,end,rankExp,discountLog){
   if(end<=start) return zeroLog;
   const first=Math.floor(start/rankStride), last=Math.floor(end/rankStride);
@@ -916,6 +931,24 @@ function advance(seconds, countCharge=true){
   evaluateMilestones(true);
 }
 function sync(){
+  if(debugMode){
+    const now=Date.now();
+    let remaining=Math.min(50,Math.max(0,(now-wallTime)/1000)*debugConfig.speed);
+    wallTime=now;
+    while(remaining>1e-9){
+      const dt=Math.min(0.5,remaining,activeTrial?activeTrial.remaining:Infinity);
+      if(dt>0) advance(dt,!activeTrial);
+      if(activeTrial){
+        activeTrial.remaining=Math.max(0,activeTrial.remaining-dt);
+        if(activeTrial.remaining<=1e-9){finishPrismTrial(false);wallTime=now;break;}
+      }
+      runAutomation(dt*1000);
+      remaining-=dt;
+      if(dt<=0)break;
+    }
+    wallTime=now;
+    return;
+  }
   const now=Date.now();
   const dt=Math.min(maxOffline,Math.max(0,(now-wallTime)/1000));
   const simulatedDt=activeTrial?Math.min(dt,activeTrial.remaining):dt;
@@ -1725,9 +1758,10 @@ $('export-save')?.addEventListener('click', () => {
   save();
   const payload = {
     app: 'prism-bars',
+    debug: debugMode,
     version: 1,
     exportedAt: new Date().toISOString(),
-    saveData: JSON.parse(JSON.stringify(state))
+    saveData: {...JSON.parse(JSON.stringify(state)), ...(debugMode?{debugSave:true}:{})}
   };
   const jsonStr = JSON.stringify(payload, null, 2);
   const blob = new Blob([jsonStr], { type: 'application/json' });
@@ -1767,6 +1801,9 @@ $('import-file')?.addEventListener('change', e => {
       const candidate = (parsed && typeof parsed === 'object' && parsed.saveData && typeof parsed.saveData === 'object')
         ? parsed.saveData
         : parsed;
+      if(!debugMode && (parsed?.debug===true || candidate?.debugSave===true)){
+        showToast('インポート失敗','デバッグ用データは通常モードに読み込めません。'); return;
+      }
       const validated = parseSaveData(candidate);
       if(!validated){
         showToast('インポート失敗', 'セーブデータの形式が正しくありません。');
@@ -1854,7 +1891,7 @@ $('trial-abort-btn')?.addEventListener('click', () => {
 
 if(typeof bindSoundControls==='function') bindSoundControls();
 bindMedalEvents();
-advance(Math.min(maxOffline,Math.max(0,(wallTime-state.savedAt)/1000)),true);
+if(!debugMode) advance(Math.min(maxOffline,Math.max(0,(wallTime-state.savedAt)/1000)),true);
 save();
 render();
 setInterval(()=>{sync();render();},50);
